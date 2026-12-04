@@ -63,7 +63,18 @@ class MainWindow : Form
     Card setup;
     Label setupTitle;
 
-    const string ShortcutHelp = "Once: screen off. Twice quickly: on.";
+    const string CustomItem = "Custom...";
+    const string CrashInfo =
+        "On: if ScreenOff crashes or is force-closed, the virtual display stays and the laptop screen stays dark. "
+        + "Open ScreenOff again and press your shortcut, or restart the PC, to get the screen back.\n\n"
+        + "Off: the driver drops the virtual display a few seconds after ScreenOff stops, and the laptop screen "
+        + "turns on showing whatever is open. Changing this asks for administrator rights.";
+    Action<bool> showCrashInfo;
+
+    const string ShortcutHelp ="Press once: screen off. Press twice quickly: screen on.";
+    readonly Label shortcutHelp = new Label();
+    Native.LowLevelKeyboardProc hookProc; // kept in a field so the GC can't free it while Windows calls it
+    IntPtr hook;
 
     int S(float v) { return (int)Math.Round(v * scale); }
     void Put(Control parent, Control c, float x, float y, float w, float h) { c.SetBounds(S(x), S(y), S(w), S(h)); parent.Controls.Add(c); }
@@ -86,49 +97,56 @@ class MainWindow : Form
         MaximizeBox = false;
         StartPosition = FormStartPosition.CenterScreen;
         AutoScaleMode = AutoScaleMode.None; // scaled by hand: fonts are in points, sizes go through S()
-        KeyPreview = true;
         using (var g = CreateGraphics()) scale = g.DpiX / 96f;
-        ClientSize = new Size(S(632), S(640));
+        ClientSize = new Size(S(632), S(668));
 
         // Side menu
         var homeNav = new NavItem { Text = "Home", Checked = true };
         var settingsNav = new NavItem { Text = "Settings" };
-        Put(this, homeNav, 12, 20, 128, 38);
-        Put(this, settingsNav, 12, 62, 128, 38);
-        Put(this, home, 152, 0, 480, 640);
-        Put(this, settings, 152, 0, 480, 640);
+        var burger = new Burger { Text = "Menu", AccessibleName = "Menu" }; // text is for screen readers; the button draws 3 lines
+        Put(this, burger, 12, 12, 40, 36);
+        Put(this, homeNav, 12, 58, 128, 38);
+        Put(this, settingsNav, 12, 100, 128, 38);
+        // Folded: the menu hides and the window narrows to the page; the burger brings it back.
+        burger.Click += delegate
+        {
+            bool open = !homeNav.Visible;
+            homeNav.Visible = settingsNav.Visible = open;
+            home.Left = settings.Left = S(open ? 152 : 56);
+            ClientSize = new Size(S(open ? 632 : 536), ClientSize.Height);
+        };
+        Put(this, home, 152, 0, 480, 668);
+        Put(this, settings, 152, 0, 480, 668);
         settings.Visible = false;
         homeNav.CheckedChanged += delegate { if (homeNav.Checked) ShowPage(false); };
         settingsNav.CheckedChanged += delegate { if (settingsNav.Checked) ShowPage(true); };
 
         // ---- Home ----
-        var hero = AddCard(home, 20, 120);
+        var hero = AddCard(home, 20, 164);
         Put(hero, art, 20, 30, 68, 54);
         status.Font = new Font("Segoe UI Semibold", 15f);
         status.BackColor = hint.BackColor = Theme.Panel;
         Put(hero, status, 104, 24, 170, 34);
         hint.ForeColor = Theme.Muted;
         hint.Font = new Font("Segoe UI", 9.5f);
-        Put(hero, hint, 104, 58, 170, 44);
+        Put(hero, hint, 20, 108, 392, 44);
+        toggle.Halo = true;
         toggle.Click += delegate { app.ToggleFromWindow(); };
-        Put(hero, toggle, 276, 36, 140, 48);
+        Put(hero, toggle, 266, 26, 160, 68);
 
-        Section(home, "Remote play display", 160);
-        var display = AddCard(home, 188, 136, 68);
+        Section(home, "Remote play display", 204);
+        var display = AddCard(home, 232, 136, 68);
         modeNote.Text = "Used while the laptop screen is off";
         Row(display, 0, "Resolution", modeNote, resolution);
         Row(display, 68, "Refresh rate", null, rate);
-        resolution.Items.AddRange(ResolutionNames);
-        rate.Items.AddRange(RateNames);
         resolution.AccessibleName = "Resolution";
         rate.AccessibleName = "Refresh rate";
-        resolution.SelectedIndex = Math.Max(0, IndexOfResolution(Settings.Width, Settings.Height));
-        rate.SelectedIndex = Math.Max(0, Array.IndexOf(Rates, Settings.Hz));
-        resolution.SelectedIndexChanged += delegate { ModeChanged(); };
-        rate.SelectedIndexChanged += delegate { ModeChanged(); };
+        FillModes();
+        resolution.SelectedIndexChanged += delegate { ModeChanged(resolution); };
+        rate.SelectedIndexChanged += delegate { ModeChanged(rate); };
 
         // First-run setup: only shown while the driver is missing.
-        setup = AddCard(home, 348, 136);
+        setup = AddCard(home, 392, 136);
         setupTitle = Text_(setup, "Set up the virtual display driver", 18, 16, 396, 24, Theme.Ink, 10f);
         Text_(setup, "Without it the screen is only covered in black. Installs SudoVDA " + Driver.PinnedVersion + ".", 18, 42, 396, 38, Theme.Muted, 9f);
         Put(setup, setupDownload, 14, 84, 190, 40);
@@ -136,20 +154,25 @@ class MainWindow : Form
 
         footer.ForeColor = Theme.Muted;
         footer.Font = new Font("Segoe UI", 9f);
-        Put(home, footer, 24, 608, 432, 22);
+        Put(home, footer, 24, 636, 432, 22);
 
         // ---- Settings ----
         Section(settings, "Shortcut", 16);
-        var keys = AddCard(settings, 44, 68);
-        shortcutNote.Text = ShortcutHelp;
-        Row(keys, 0, "Screen off / on", shortcutNote, null);
+        var keys = AddCard(settings, 44, 96);
+        Row(keys, 0, "Turn screen off / on", shortcutNote, null);
+        shortcutNote.ForeColor = Theme.Ink; // set again after Row, which greys descriptions
+        shortcutHelp.Text = ShortcutHelp;
+        shortcutHelp.BackColor = Theme.Panel; shortcutHelp.ForeColor = Theme.Muted; shortcutHelp.Font = new Font("Segoe UI", 9f);
+        Put(keys, shortcutHelp, 18, 62, 400, 20);
         Put(keys, change, 238, 14, 106, 40);
         Put(keys, reset, 344, 14, 78, 40);
+        change.Text = "Change";
+        reset.Text = "Reset";
         change.Click += delegate { CaptureKeys(!capturing); };
         reset.Click += delegate { CaptureKeys(false); Apply(Hotkey.DefaultMods, Hotkey.DefaultKey); };
 
-        Section(settings, "Behavior", 126);
-        var behavior = AddCard(settings, 154, 136, 68);
+        Section(settings, "Behavior", 154);
+        var behavior = AddCard(settings, 182, 136, 68);
         var startNote = new Label { Text = "Opens in the tray when you sign in" };
         Row(behavior, 0, "Start with Windows", startNote, startup);
         Row(behavior, 68, "Crash protection", crashNote, crash);
@@ -158,8 +181,28 @@ class MainWindow : Form
         startup.CheckedChanged += delegate { if (!loading) AutoStart.Set(startup.Checked); RefreshStatus(); };
         crash.CheckedChanged += delegate { if (!loading) CrashChanged(); };
 
-        Section(settings, "Appearance", 304);
-        var look = AddCard(settings, 332, 68);
+        // "Details" folds out a short explanation; everything below moves down and the window grows.
+        var details = new LinkLabel { Text = "Details ▾", AutoSize = false, BackColor = Theme.Panel, Font = new Font("Segoe UI", 9f),
+            LinkColor = Theme.Lit, ActiveLinkColor = Theme.Ink, LinkBehavior = LinkBehavior.HoverUnderline };
+        Put(behavior, details, 136, 83, 90, 20);
+        details.BringToFront(); // above the row title's label
+        var crashInfo = Text_(behavior, CrashInfo, 18, 132, 396, 124, Theme.Muted, 9f);
+        crashInfo.Visible = false;
+        showCrashInfo = open =>
+        {
+            if (open == crashInfo.Visible) return;
+            int d = S(open ? 128 : -128), below = behavior.Bottom;
+            foreach (Control c in settings.Controls) if (c.Top >= below) c.Top += d;
+            behavior.Height += d;
+            crashInfo.Visible = open;
+            details.Text = open ? "Details ▴" : "Details ▾";
+            settings.Height += d;
+            ClientSize = new Size(ClientSize.Width, ClientSize.Height + d);
+        };
+        details.LinkClicked += delegate { showCrashInfo(!crashInfo.Visible); };
+
+        Section(settings, "Appearance", 332);
+        var look = AddCard(settings, 360, 68);
         Row(look, 0, "Accent color", null, null);
         for (int i = 0; i < Accents.Length; i++)
         {
@@ -170,8 +213,8 @@ class MainWindow : Form
             Put(look, sw, 236 + i * 36, 20, 28, 28);
         }
 
-        Section(settings, "Virtual display driver", 414);
-        var card = AddCard(settings, 442, 184);
+        Section(settings, "Virtual display driver", 442);
+        var card = AddCard(settings, 470, 184);
         driverState.BackColor = Theme.Panel;
         Put(card, driverState, 18, 14, 396, 24);
         Put(card, download, 14, 44, 140, 40);
@@ -196,41 +239,70 @@ class MainWindow : Form
     void ShowPage(bool showSettings)
     {
         CaptureKeys(false);
+        if (!showSettings) showCrashInfo(false); // Home keeps the normal window height
         settings.Visible = showSettings;
         home.Visible = !showSettings;
         RefreshStatus();
     }
 
     // ---------- shortcut ----------
+    // While capturing, a low-level keyboard hook sees keys before Windows, Explorer or any other program,
+    // so a combination that is already taken is caught and blocked instead of launching its program.
     void CaptureKeys(bool on)
     {
         if (on == capturing) return;
         capturing = on;
         app.PauseHotkey(on);
-        shortcutNote.Text = on ? "Press the new keys. Esc cancels." : ShortcutHelp;
-        shortcutNote.ForeColor = Theme.Muted;
-        change.Text = on ? "Cancel" : App.HotkeyText;
+        if (on)
+        {
+            if (hookProc == null) hookProc = KeyboardHook;
+            hook = Native.SetWindowsHookExW(13 /*WH_KEYBOARD_LL*/, hookProc, Native.GetModuleHandleW(null), 0);
+        }
+        else if (hook != IntPtr.Zero) { Native.UnhookWindowsHookEx(hook); hook = IntPtr.Zero; }
+        ShowShortcut(on ? "Press the new keys now..." : null, false);
+        shortcutHelp.Text = on ? "Esc cancels. Use Ctrl or Alt with a key, or F1-F24." : ShortcutHelp;
+        change.Text = on ? "Cancel" : "Change";
     }
 
-    protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
+    void ShowShortcut(string text, bool warn)
     {
-        if (!capturing) return base.ProcessCmdKey(ref msg, keyData);
-        var key = keyData & Keys.KeyCode;
-        if (key == Keys.Escape) { CaptureKeys(false); return true; }
-        if (key == Keys.ControlKey || key == Keys.ShiftKey || key == Keys.Menu) return true; // wait for the main key
-        int mods = ((keyData & Keys.Alt) != 0 ? 1 : 0) | ((keyData & Keys.Control) != 0 ? 2 : 0) | ((keyData & Keys.Shift) != 0 ? 4 : 0);
-        if (!Hotkey.Valid(mods, (int)key)) { shortcutNote.Text = "Include Ctrl or Alt (or use F1-F24)."; shortcutNote.ForeColor = Theme.Warn; return true; }
+        shortcutNote.Text = text ?? "Current: " + App.HotkeyText;
+        shortcutNote.ForeColor = warn ? Theme.Warn : Theme.Ink;
+    }
+
+    IntPtr KeyboardHook(int code, IntPtr wParam, IntPtr lParam)
+    {
+        int msg = wParam.ToInt32();
+        if (code < 0 || !capturing || (msg != 0x100 && msg != 0x104)) // only key presses (WM_KEYDOWN, WM_SYSKEYDOWN)
+            return Native.CallNextHookEx(hook, code, wParam, lParam);
+        var key = (Keys)Marshal.ReadInt32(lParam);
+        if (key == Keys.LControlKey || key == Keys.RControlKey || key == Keys.LMenu || key == Keys.RMenu ||
+            key == Keys.LShiftKey || key == Keys.RShiftKey || key == Keys.LWin || key == Keys.RWin)
+            return Native.CallNextHookEx(hook, code, wParam, lParam); // wait for the main key
+        int mods = (Down(Keys.Menu) ? 1 : 0) | (Down(Keys.ControlKey) ? 2 : 0) | (Down(Keys.ShiftKey) ? 4 : 0);
+        BeginInvoke(new Action(delegate { Captured(mods, key); })); // the hook must return fast
+        return new IntPtr(1); // swallowed: the key's old owner never sees it
+    }
+
+    static bool Down(Keys k) { return (Native.GetAsyncKeyState((int)k) & 0x8000) != 0; }
+
+    void Captured(int mods, Keys key)
+    {
+        if (!capturing) return;
+        if (key == Keys.Escape && mods == 0) { CaptureKeys(false); return; }
+        if (!Hotkey.Valid(mods, (int)key)) { ShowShortcut(Hotkey.Text(mods, (int)key) + " can't be used. Try again.", true); return; }
         CaptureKeys(false);
         Apply(mods, (int)key);
-        return true;
     }
 
     void Apply(int mods, int key)
     {
-        bool ok = app.SetHotkey(mods, key);
+        var error = app.SetHotkey(mods, key);
         SetState(isOff);
-        shortcutNote.Text = ok ? ShortcutHelp : Hotkey.Text(mods, key) + " is taken by another app.";
-        shortcutNote.ForeColor = ok ? Theme.Muted : Theme.Warn;
+        ShowShortcut(error == null ? null : "Not changed: " + Hotkey.Text(mods, key) + " is in use.", error != null);
+        if (error != null)
+            MessageBox.Show(this, error + "\n\nYour shortcut is still " + App.HotkeyText + ".", "Shortcut already in use",
+                MessageBoxButtons.OK, MessageBoxIcon.Warning);
     }
 
     protected override void OnDeactivate(EventArgs e) { CaptureKeys(false); base.OnDeactivate(e); }
@@ -331,12 +403,61 @@ class MainWindow : Form
         return -1;
     }
 
-    void ModeChanged()
+    // Presets, then the saved custom value (if any), then "Custom...".
+    void FillModes()
+    {
+        loading = true;
+        resolution.Items.Clear();
+        resolution.Items.AddRange(ResolutionNames);
+        int r = IndexOfResolution(Settings.Width, Settings.Height);
+        if (r < 0) r = resolution.Items.Add(Settings.Width + " × " + Settings.Height + " (custom)");
+        resolution.Items.Add(CustomItem);
+        resolution.SelectedIndex = r;
+        rate.Items.Clear();
+        rate.Items.AddRange(RateNames);
+        int h = Array.IndexOf(Rates, Settings.Hz);
+        if (h < 0) h = rate.Items.Add(Settings.Hz + " Hz (custom)");
+        rate.Items.Add(CustomItem);
+        rate.SelectedIndex = h;
+        loading = false;
+    }
+
+    void ModeChanged(DarkCombo combo)
     {
         if (loading) return;
-        Settings.Width = Resolutions[resolution.SelectedIndex, 0];
-        Settings.Height = Resolutions[resolution.SelectedIndex, 1];
-        Settings.Hz = Rates[rate.SelectedIndex];
+        if ((string)combo.SelectedItem == CustomItem)
+        {
+            BeginInvoke(new Action(delegate { AskCustom(combo == resolution); })); // after the list closes
+            return;
+        }
+        if (resolution.SelectedIndex < Resolutions.GetLength(0))
+        {
+            Settings.Width = Resolutions[resolution.SelectedIndex, 0];
+            Settings.Height = Resolutions[resolution.SelectedIndex, 1];
+        }
+        if (rate.SelectedIndex < Rates.Length) Settings.Hz = Rates[rate.SelectedIndex];
+        SaveMode();
+    }
+
+    void AskCustom(bool size)
+    {
+        int[] v = size
+            ? NumberDialog.Ask(this, scale, "Custom resolution", "Use your phone's screen size for the sharpest picture.",
+                new[] { "Width", "Height" }, new[] { Settings.Width > 0 ? Settings.Width : 1920, Settings.Width > 0 ? Settings.Height : 1080 },
+                new[] { 640, 360 }, new[] { 7680, 4320 })
+            : NumberDialog.Ask(this, scale, "Custom refresh rate", "Match your phone's screen for the smoothest picture.",
+                new[] { "Hz" }, new[] { Settings.Hz > 0 ? Settings.Hz : 60 }, new[] { 24 }, new[] { 500 });
+        if (v != null)
+        {
+            if (size) { Settings.Width = v[0]; Settings.Height = v[1]; }
+            else Settings.Hz = v[0];
+        }
+        FillModes(); // shows the new value, or the old choice after Cancel
+        if (v != null) SaveMode();
+    }
+
+    void SaveMode()
+    {
         Settings.Save();
         if (!isOff) modeNote.Text = "Used while the laptop screen is off";
         else modeNote.Text = app.ApplyMode() ? "Applied" : "Applies next time the screen turns off";
@@ -363,10 +484,16 @@ class MainWindow : Form
     {
         isOff = off;
         status.Text = off ? "Screen is off" : "Screen is on";
-        hint.Text = off ? "Press " + App.HotkeyText + " twice to turn it back on." : "Or press " + App.HotkeyText + ".";
-        if (!capturing) change.Text = App.HotkeyText;
+        string hk = App.HotkeyText;
+        int cut = hk.LastIndexOf('+');
+        hint.Text = hk + " to turn the display off.\n"
+            + (cut >= 0 ? "Hold " + hk.Substring(0, cut) + ", double-tap " + hk.Substring(cut + 1) + " to turn it on."
+                        : "Double-tap " + hk + " to turn it on.");
+        if (!capturing) ShowShortcut(null, false);
         toggle.Text = off ? "Turn on" : "Turn off";
         toggle.AccessibleName = off ? "Turn laptop screen on" : "Turn laptop screen off";
+        toggle.Lit = off;
+        toggle.Invalidate();
         art.Off = off;
         if (!off) modeNote.Text = "Used while the laptop screen is off";
         RefreshStatus();
@@ -417,11 +544,12 @@ class MainWindow : Form
 
     protected override void OnFormClosing(FormClosingEventArgs e)
     {
-        if (e.CloseReason == CloseReason.UserClosing) { e.Cancel = true; Hide(); }
+        // Only hide: the tray and the shortcut keep using this window. Shutdown is the one real close.
+        if (e.CloseReason != CloseReason.WindowsShutDown && e.CloseReason != CloseReason.ApplicationExitCall) { e.Cancel = true; Hide(); Native.Trim(); }
         base.OnFormClosing(e);
     }
 
-    [DllImport("dwmapi.dll")] static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int value, int size);
+    [DllImport("dwmapi.dll")] internal static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int value, int size);
 }
 
 // Shortcut in the Startup folder, launched with /boot so sign-in always starts on the laptop screen.
@@ -483,7 +611,7 @@ class Card : Panel
 class PillButton : Button
 {
     bool hover, down;
-    public bool Secondary;
+    public bool Secondary, Halo, Lit;
 
     public PillButton()
     {
@@ -507,8 +635,41 @@ class PillButton : Button
         g.SmoothingMode = SmoothingMode.AntiAlias;
         g.Clear(Parent != null ? Parent is Card ? Theme.Panel : Parent.BackColor : Theme.Back);
         float inset = down ? 2f : 0f;
-        var r = new RectangleF(4 + inset, 4 + inset, Width - 9 - inset * 2, Height - 9 - inset * 2);
-        using (var path = Theme.Round(r, r.Height / 2))
+        if (Halo)
+        {
+            float m = Height * 0.15f;
+            var r = new RectangleF(m + inset, m + inset, Width - 1 - (m + inset) * 2, Height - 1 - (m + inset) * 2);
+            if (Lit)
+            {
+                using (var glow = new SolidBrush(Color.FromArgb(22, Theme.Accent)))
+                    for (int i = 1; i <= 6; i++)
+                    {
+                        var gr = RectangleF.Inflate(r, m * i / 6f, m * i / 6f);
+                        using (var gp = Theme.Round(gr, gr.Height / 2f)) g.FillPath(glow, gp);
+                    }
+            }
+            using (var path = Theme.Round(r, r.Height / 2f))
+            {
+                Color fill = !Enabled ? Theme.Line
+                    : Lit ? (hover ? Theme.AccentHover : Theme.Accent)
+                    : Theme.Mix(Theme.Panel, Theme.Accent, hover ? 0.30f : 0.18f);
+                using (var b = new SolidBrush(fill)) g.FillPath(b, path);
+                if (Enabled && !Lit)
+                    using (var pen = new Pen(Theme.Mix(Theme.Panel, Theme.Accent, 0.45f), 1f)) g.DrawPath(pen, path);
+            }
+            if (Focused && ShowFocusCues)
+            {
+                var fr = RectangleF.Inflate(r, 2f, 2f);
+                using (var focus = Theme.Round(fr, fr.Height / 2f))
+                using (var pen = new Pen(Theme.Ink, 2)) g.DrawPath(pen, focus);
+            }
+            Color ink = !Enabled ? Theme.Muted : Lit ? Theme.Night : Theme.Ink;
+            TextRenderer.DrawText(g, Text, Font, ClientRectangle, ink,
+                TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
+            return;
+        }
+        var pill = new RectangleF(4 + inset, 4 + inset, Width - 9 - inset * 2, Height - 9 - inset * 2);
+        using (var path = Theme.Round(pill, pill.Height / 2))
         using (var b = new SolidBrush(!Enabled ? Theme.Line
                    : Secondary ? (hover ? Theme.Mix(Theme.Line, Theme.Ink, 0.12f) : Theme.Line)
                    : hover ? Theme.AccentHover : Theme.Accent))
@@ -518,6 +679,34 @@ class PillButton : Button
             using (var pen = new Pen(Theme.Ink, 2)) g.DrawPath(pen, focus);
         TextRenderer.DrawText(g, Text, Font, ClientRectangle, !Enabled ? Theme.Muted : Secondary ? Theme.Ink : Theme.Night,
             TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
+    }
+}
+
+// Three-line menu button.
+class Burger : Button
+{
+    bool hover;
+
+    public Burger()
+    {
+        SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer, true);
+        Cursor = Cursors.Hand;
+    }
+
+    protected override void OnMouseEnter(EventArgs e) { hover = true; Invalidate(); base.OnMouseEnter(e); }
+    protected override void OnMouseLeave(EventArgs e) { hover = false; Invalidate(); base.OnMouseLeave(e); }
+
+    protected override void OnPaint(PaintEventArgs e)
+    {
+        var g = e.Graphics;
+        g.SmoothingMode = SmoothingMode.AntiAlias;
+        g.Clear(Theme.Back);
+        if (hover || (Focused && ShowFocusCues))
+            using (var path = Theme.Round(new RectangleF(0, 0, Width - 1, Height - 1), Height * 0.15f))
+            using (var b = new SolidBrush(Theme.Panel)) g.FillPath(b, path);
+        float w = Height * 0.45f, x = (Width - w) / 2, gap = Height * 0.16f, y = Height / 2f;
+        using (var pen = new Pen(Theme.Ink, Math.Max(1.5f, Height / 22f)) { StartCap = LineCap.Round, EndCap = LineCap.Round })
+            for (int i = -1; i <= 1; i++) g.DrawLine(pen, x, y + i * gap, x + w, y + i * gap);
     }
 }
 
@@ -686,5 +875,79 @@ class StateArt : Control
             using (var b = new SolidBrush(Theme.Accent)) g.FillEllipse(b, cx, cy, d, d);
             using (var b = new SolidBrush(Theme.Night)) g.FillEllipse(b, cx + d * 0.32f, cy - d * 0.12f, d * 0.9f, d * 0.9f);
         }
+    }
+}
+
+// Small dark dialog that asks for one or more whole numbers within limits. Returns null on Cancel.
+class NumberDialog : Form
+{
+    readonly TextBox[] boxes;
+    readonly int[] min, max;
+    readonly string[] names;
+    readonly Label error = new Label();
+    public int[] Values;
+
+    public static int[] Ask(IWin32Window owner, float scale, string title, string help, string[] names, int[] values, int[] min, int[] max)
+    {
+        using (var d = new NumberDialog(scale, title, help, names, values, min, max))
+            return d.ShowDialog(owner) == DialogResult.OK ? d.Values : null;
+    }
+
+    NumberDialog(float scale, string title, string help, string[] names, int[] values, int[] min, int[] max)
+    {
+        this.names = names; this.min = min; this.max = max;
+        Func<float, int> S = v => (int)Math.Round(v * scale);
+        Text = title;
+        Font = new Font("Segoe UI", 10f);
+        BackColor = Theme.Back; ForeColor = Theme.Ink;
+        FormBorderStyle = FormBorderStyle.FixedDialog;
+        MaximizeBox = MinimizeBox = ShowInTaskbar = false;
+        StartPosition = FormStartPosition.CenterParent;
+        AutoScaleMode = AutoScaleMode.None;
+        ClientSize = new Size(S(360), S(180));
+
+        Controls.Add(new Label { Text = help, ForeColor = Theme.Muted, Font = new Font("Segoe UI", 9f), Bounds = new Rectangle(S(20), S(16), S(320), S(20)) });
+        boxes = new TextBox[names.Length];
+        for (int i = 0; i < names.Length; i++)
+        {
+            int x = S(20 + i * 166);
+            Controls.Add(new Label { Text = names[i] + " (" + min[i] + "-" + max[i] + ")", Bounds = new Rectangle(x, S(46), S(154), S(22)) });
+            boxes[i] = new TextBox { Text = values[i].ToString(), BackColor = Theme.Panel, ForeColor = Theme.Ink,
+                BorderStyle = BorderStyle.FixedSingle, MaxLength = 4, AccessibleName = names[i], Bounds = new Rectangle(x, S(70), S(150), S(28)) };
+            boxes[i].KeyPress += (s, e) => { if (!char.IsDigit(e.KeyChar) && !char.IsControl(e.KeyChar)) e.Handled = true; };
+            Controls.Add(boxes[i]);
+        }
+        error.ForeColor = Theme.Warn; error.Font = new Font("Segoe UI", 9f);
+        error.Bounds = new Rectangle(S(20), S(104), S(320), S(20));
+        Controls.Add(error);
+
+        var ok = new PillButton { Text = "Save", AccessibleName = "Save", Font = new Font("Segoe UI Semibold", 9.5f), Bounds = new Rectangle(S(156), S(128), S(90), S(38)) };
+        var cancel = new PillButton { Text = "Cancel", AccessibleName = "Cancel", Secondary = true, Font = new Font("Segoe UI Semibold", 9.5f), Bounds = new Rectangle(S(252), S(128), S(90), S(38)) };
+        ok.Click += delegate { Save(); };
+        cancel.DialogResult = DialogResult.Cancel;
+        Controls.Add(ok); Controls.Add(cancel);
+        AcceptButton = ok; CancelButton = cancel;
+    }
+
+    void Save()
+    {
+        var v = new int[boxes.Length];
+        for (int i = 0; i < boxes.Length; i++)
+            if (!int.TryParse(boxes[i].Text, out v[i]) || v[i] < min[i] || v[i] > max[i])
+            {
+                error.Text = names[i] + " must be between " + min[i] + " and " + max[i] + ".";
+                boxes[i].Focus(); boxes[i].SelectAll();
+                return;
+            }
+        Values = v;
+        DialogResult = DialogResult.OK;
+    }
+
+    protected override void OnHandleCreated(EventArgs e)
+    {
+        base.OnHandleCreated(e);
+        int dark = 1, caption = ColorTranslator.ToWin32(Theme.Back);
+        MainWindow.DwmSetWindowAttribute(Handle, 20, ref dark, 4);
+        MainWindow.DwmSetWindowAttribute(Handle, 35, ref caption, 4);
     }
 }

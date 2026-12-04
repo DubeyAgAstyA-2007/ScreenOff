@@ -15,6 +15,17 @@ Assert (-not (Invoke-App Hotkey Valid @(0, 66))) 'plain letter refused'
 Assert (-not (Invoke-App Hotkey Valid @(4, 66))) 'Shift+letter refused'
 Assert (-not (Invoke-App Hotkey Valid @(3, 17))) 'modifier-only refused'
 
+Assert (Invoke-App Hotkey SameKeys @('Alt+Ctrl+B', 3, 66)) 'shortcut file key matches in any order'
+Assert (-not (Invoke-App Hotkey SameKeys @('Ctrl+Shift+B', 3, 66))) 'different modifiers do not match'
+Assert ((Invoke-App Hotkey Conflict @(2, 67)) -match 'Copy') 'Ctrl+C reported as Copy'
+$links = "$([IO.Path]::GetTempPath())ScreenOff-links-$([guid]::NewGuid())"
+New-Item -ItemType Directory "$links\sub" | Out-Null
+$lnk = (New-Object -ComObject WScript.Shell).CreateShortcut("$links\sub\Example.lnk")
+$lnk.TargetPath = "$env:WINDIR\notepad.exe"; $lnk.Hotkey = 'Ctrl+Alt+K'; $lnk.Save()
+Assert ((Invoke-App Hotkey FindLink @($links, 3, 75)) -like '*Example.lnk') 'finds a shortcut file using the keys'
+Assert (-not (Invoke-App Hotkey FindLink @($links, 3, 74))) 'unused keys find nothing'
+Remove-Item -LiteralPath $links -Recurse -Force
+
 $zip = "$PSScriptRoot\dist\SudoVDA-1.10.9.289.zip"
 Invoke-App Driver CheckPinned @(, [IO.File]::ReadAllBytes($zip))
 'PASS: release zip matches the pinned hash'

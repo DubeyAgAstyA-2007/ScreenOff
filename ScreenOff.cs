@@ -113,6 +113,7 @@ class App : ApplicationContext
         var handle = window.Handle; // needed for BeginInvoke before the window is first shown
         ThreadPool.RegisterWaitForSingleObject(show, delegate { window.BeginInvoke(new Action(window.Reveal)); }, null, -1, false);
         if (!boot) window.Reveal(); // stay in the tray at Windows sign-in
+        else Native.Trim();
     }
 
     public static bool Confirm(string text)
@@ -134,9 +135,14 @@ class App : ApplicationContext
         if (!pause) RegisterHotkey();
     }
 
-    // False (and the old shortcut stays) when another program owns the new one.
-    public bool SetHotkey(int mods, int key)
+    // Null on success; otherwise why it can't be used (the old shortcut stays).
+    public string SetHotkey(int mods, int key)
     {
+        if (mods != Settings.HotMods || key != Settings.HotKey)
+        {
+            var conflict = Hotkey.Conflict(mods, key);
+            if (conflict != null) return conflict;
+        }
         int oldMods = Settings.HotMods, oldKey = Settings.HotKey;
         Native.UnregisterHotKey(hotkeyWindow.Handle, 1);
         Settings.HotMods = mods; Settings.HotKey = key;
@@ -144,11 +150,11 @@ class App : ApplicationContext
         {
             Settings.HotMods = oldMods; Settings.HotKey = oldKey;
             RegisterHotkey();
-            return false;
+            return Hotkey.Text(mods, key) + " is already registered. Pick another combination.";
         }
         Settings.Save();
         UpdateTrayText();
-        return true;
+        return null;
     }
 
     void UpdateTrayText()
@@ -526,6 +532,78 @@ static class Hotkey
         var name = key >= (int)Keys.D0 && key <= (int)Keys.D9 ? ((char)key).ToString() : ((Keys)key).ToString();
         return ((mods & 2) != 0 ? "Ctrl+" : "") + ((mods & 1) != 0 ? "Alt+" : "") + ((mods & 4) != 0 ? "Shift+" : "") + name;
     }
+
+    // Registering these would succeed and take them away from every program, so they are checked by hand.
+    static readonly string[] Common =
+    {
+        "Ctrl+A=Select all", "Ctrl+C=Copy", "Ctrl+V=Paste", "Ctrl+X=Cut", "Ctrl+Z=Undo", "Ctrl+Y=Redo", "Ctrl+S=Save",
+        "Ctrl+F=Find", "Ctrl+N=New", "Ctrl+O=Open", "Ctrl+P=Print", "Ctrl+T=New tab", "Ctrl+W=Close tab",
+        "Ctrl+Tab=Next tab", "Ctrl+Shift+Tab=Previous tab", "Ctrl+Escape=Start menu", "Ctrl+Shift+Escape=Task Manager",
+        "Ctrl+Alt+Delete=Windows security screen", "Alt+Tab=Switch windows", "Alt+Escape=Cycle windows",
+        "Alt+F4=Close window", "Alt+Space=Window menu", "F1=Help", "F5=Refresh", "F11=Full screen", "F12=Developer tools"
+    };
+
+    // Why the combination is already taken by something Windows would not report; null if nothing was found.
+    public static string Conflict(int mods, int key)
+    {
+        var text = Text(mods, key);
+        foreach (var entry in Common)
+            if (entry.StartsWith(text + "=", StringComparison.OrdinalIgnoreCase))
+                return text + " is already used for \"" + entry.Substring(text.Length + 1) + "\" in Windows and most programs. Pick another combination.";
+
+        // Desktop and Start menu shortcuts can have their own "Shortcut key".
+        foreach (var folder in new[] { Environment.SpecialFolder.DesktopDirectory, Environment.SpecialFolder.CommonDesktopDirectory,
+                                       Environment.SpecialFolder.StartMenu, Environment.SpecialFolder.CommonStartMenu })
+        {
+            var link = FindLink(Environment.GetFolderPath(folder), mods, key);
+            if (link != null)
+                return text + " is already the shortcut key of \"" + Path.GetFileNameWithoutExtension(link) + "\":\n" + link
+                    + "\n\nPick another combination, or clear \"Shortcut key\" in that shortcut's Properties.";
+        }
+        return null;
+    }
+
+    // First .lnk in the folder or below it that uses the combination.
+    public static string FindLink(string folder, int mods, int key)
+    {
+        var shellType = Type.GetTypeFromProgID("WScript.Shell");
+        if (shellType == null || !Directory.Exists(folder)) return null;
+        object shell = Activator.CreateInstance(shellType);
+        var pending = new Stack<string>();
+        pending.Push(folder);
+        while (pending.Count > 0)
+        {
+            var dir = pending.Pop();
+            try
+            {
+                foreach (var file in Directory.GetFiles(dir, "*.lnk"))
+                {
+                    try
+                    {
+                        object lnk = shellType.InvokeMember("CreateShortcut", System.Reflection.BindingFlags.InvokeMethod, null, shell, new object[] { file });
+                        var used = lnk.GetType().InvokeMember("Hotkey", System.Reflection.BindingFlags.GetProperty, null, lnk, null) as string;
+                        if (SameKeys(used, mods, key)) return file;
+                    }
+                    catch { } // a broken shortcut can't hold a key
+                }
+                foreach (var sub in Directory.GetDirectories(dir))
+                    if ((File.GetAttributes(sub) & FileAttributes.ReparsePoint) == 0) pending.Push(sub);
+            }
+            catch { } // folder we may not read
+        }
+        return null;
+    }
+
+    // Shortcut files report keys as text such as "Alt+Ctrl+B", in any modifier order.
+    public static bool SameKeys(string used, int mods, int key)
+    {
+        if (string.IsNullOrEmpty(used)) return false;
+        var parts = used.Split('+');
+        int m = 0;
+        for (int i = 0; i < parts.Length - 1; i++)
+            m |= parts[i] == "Alt" ? 1 : parts[i] == "Ctrl" ? 2 : parts[i] == "Shift" ? 4 : 8;
+        return m == mods && string.Equals(parts[parts.Length - 1], Text(0, key), StringComparison.OrdinalIgnoreCase);
+    }
 }
 
 // Hidden window that receives the global hotkey.
@@ -662,5 +740,20 @@ static class Native
     [DllImport("cfgmgr32.dll", CharSet = CharSet.Unicode)] public static extern int CM_Get_Device_Interface_ListW(ref Guid g, IntPtr dev, char[] buf, uint len, uint flags);
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)] public static extern IntPtr CreateFileW(string name, uint access, uint share, IntPtr sa, uint disp, uint flags, IntPtr template);
     [DllImport("kernel32.dll")] public static extern bool CloseHandle(IntPtr h);
+    public delegate IntPtr LowLevelKeyboardProc(int code, IntPtr wParam, IntPtr lParam);
+    [DllImport("user32.dll")] public static extern IntPtr SetWindowsHookExW(int id, LowLevelKeyboardProc proc, IntPtr module, uint thread);
+    [DllImport("user32.dll")] public static extern bool UnhookWindowsHookEx(IntPtr hook);
+    [DllImport("user32.dll")] public static extern IntPtr CallNextHookEx(IntPtr hook, int code, IntPtr wParam, IntPtr lParam);
+    [DllImport("user32.dll")] public static extern short GetAsyncKeyState(int vk);
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr GetModuleHandleW(string name);
+    [DllImport("psapi.dll")] static extern bool EmptyWorkingSet(IntPtr process);
+
+    // In the tray ScreenOff only waits for the shortcut, so hand its idle memory back to Windows.
+    public static void Trim()
+    {
+        GC.Collect();
+        GC.WaitForPendingFinalizers();
+        EmptyWorkingSet(System.Diagnostics.Process.GetCurrentProcess().Handle);
+    }
     [DllImport("kernel32.dll", SetLastError = true)] public static extern bool DeviceIoControl(IntPtr h, uint code, byte[] inBuf, int inLen, byte[] outBuf, int outLen, out int returned, IntPtr overlapped);
 }
