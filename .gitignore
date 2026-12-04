@@ -1,0 +1,4 @@
+.claude/
+dist/
+*.exe
+icon-preview.png

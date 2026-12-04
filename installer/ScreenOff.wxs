@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Built by ..\package.ps1 with WiX 3.14. -->
+<Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
+  <Product Id="*" Name="ScreenOff" Language="1033" Version="$(var.Version)" Manufacturer="ScreenOff"
+           UpgradeCode="7B1E4C52-9A0D-4F6E-8C21-3D5A7E9B0F14">
+    <Package InstallerVersion="500" Compressed="yes" InstallScope="perMachine" Platform="x64" />
+    <MajorUpgrade DowngradeErrorMessage="A newer version of ScreenOff is already installed." />
+    <MediaTemplate EmbedCab="yes" />
+    <Icon Id="AppIcon.exe" SourceFile="..\icon.ico" />
+    <Property Id="ARPPRODUCTICON" Value="AppIcon.exe" />
+
+    <Directory Id="TARGETDIR" Name="SourceDir">
+      <Directory Id="ProgramFiles64Folder">
+        <Directory Id="INSTALLDIR" Name="ScreenOff" />
+      </Directory>
+      <Directory Id="ProgramMenuFolder" />
+      <Directory Id="DesktopFolder" />
+      <!-- the user's own Startup folder: ScreenOff creates its shortcut there -->
+      <Directory Id="AppDataFolder">
+        <Directory Id="D1" Name="Microsoft">
+          <Directory Id="D2" Name="Windows">
+            <Directory Id="D3" Name="Start Menu">
+              <Directory Id="D4" Name="Programs">
+                <Directory Id="UserStartup" Name="Startup" />
+              </Directory>
+            </Directory>
+          </Directory>
+        </Directory>
+      </Directory>
+    </Directory>
+
+    <DirectoryRef Id="INSTALLDIR">
+      <Component Id="App" Guid="*" Win64="yes">
+        <File Id="Exe" Source="..\ScreenOff.exe" KeyPath="yes">
+          <Shortcut Id="MenuLink" Directory="ProgramMenuFolder" Name="ScreenOff" Advertise="yes" Icon="AppIcon.exe" WorkingDirectory="INSTALLDIR" />
+          <Shortcut Id="DesktopLink" Directory="DesktopFolder" Name="ScreenOff" Advertise="yes" Icon="AppIcon.exe" WorkingDirectory="INSTALLDIR" />
+        </File>
+        <RemoveFile Id="RemoveStartupLink" Directory="UserStartup" Name="ScreenOff.lnk" On="uninstall" />
+      </Component>
+      <Component Id="Readme" Guid="*" Win64="yes"><File Id="ReadmeFile" Source="..\README.md" KeyPath="yes" /></Component>
+      <Component Id="License" Guid="*" Win64="yes"><File Id="LicenseFile" Source="..\LICENSE" KeyPath="yes" /></Component>
+      <Component Id="ThirdParty" Guid="*" Win64="yes"><File Id="ThirdPartyFile" Source="..\THIRD-PARTY.md" KeyPath="yes" /></Component>
+    </DirectoryRef>
+
+    <Feature Id="Main" Level="1">
+      <ComponentRef Id="App" />
+      <ComponentRef Id="Readme" />
+      <ComponentRef Id="License" />
+      <ComponentRef Id="ThirdParty" />
+    </Feature>
+  </Product>
+</Wix>

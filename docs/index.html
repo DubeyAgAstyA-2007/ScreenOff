@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ScreenOff: laptop screen off during Steam Remote Play</title>
+<meta name="description" content="A small Windows utility that turns the laptop screen fully off while Steam Remote Play keeps streaming.">
+<style>
+  :root { color-scheme: dark; --back:#18191e; --panel:#22242b; --line:#32353f; --ink:#f3f3f5; --muted:#a8acb8; --accent:#ffd65a }
+  * { box-sizing: border-box }
+  body { margin:0; background:var(--back); color:var(--ink); font:16px/1.6 "Segoe UI",system-ui,sans-serif }
+  main { max-width:880px; margin:0 auto; padding:56px 20px }
+  h1 { font-size:clamp(2rem,6vw,3.2rem); line-height:1.15; margin:0 0 12px }
+  p.lead { color:var(--muted); font-size:1.15rem; max-width:56ch }
+  a.button { display:inline-block; background:var(--accent); color:#0a0b10; font-weight:600; padding:12px 24px; border-radius:99px; text-decoration:none; margin:8px 12px 8px 0 }
+  a { color:var(--accent) }
+  a:focus-visible { outline:2px solid var(--ink); outline-offset:3px }
+  section { background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:8px 24px 16px; margin:24px 0 }
+  .shots { display:flex; flex-wrap:wrap; gap:16px }
+  .shots img { flex:1 1 300px; min-width:0; max-width:100%; height:auto; border-radius:8px; border:1px solid var(--line) }
+  kbd { border:1px solid var(--line); border-radius:4px; padding:1px 6px; background:var(--back) }
+  footer { color:var(--muted); font-size:.9rem }
+</style>
+</head>
+<body>
+<main>
+  <h1>Screen off. Game still streaming.</h1>
+  <p class="lead">ScreenOff switches Windows to a virtual monitor, so your laptop panel is completely dark while Steam Remote Play carries on.</p>
+  <p><a class="button" href="https://github.com/DubeyAgAstyA-2007/ScreenOff/releases/latest">Download</a>
+     <a href="https://github.com/DubeyAgAstyA-2007/ScreenOff">Source code</a></p>
+  <div class="shots">
+    <img src="home.png" width="954" height="1000" alt="ScreenOff home page: screen status and remote play resolution">
+    <img src="settings.png" width="954" height="1000" alt="ScreenOff settings: shortcut, startup, accent colour and driver">
+  </div>
+  <section>
+    <h2>How to use it</h2>
+    <p><kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>B</kbd> once turns the screen off. Press it twice quickly to turn it back on. You can pick your own shortcut.</p>
+  </section>
+  <section>
+    <h2>What it does</h2>
+    <ul>
+      <li>Turns the panel truly off, and switches it off again if anything wakes it.</li>
+      <li>Lets you choose the streaming resolution and refresh rate.</li>
+      <li>Always returns to the laptop screen after a restart or shutdown.</li>
+      <li>Installs the tested SudoVDA 1.10.9.289 driver, or one you browse to.</li>
+    </ul>
+  </section>
+  <footer>Windows 10/11, 64-bit. MIT licensed. Not affiliated with Valve, SudoMaker or Apollo.</footer>
+</main>
+</body>
+</html>
