@@ -1,7 +1,7 @@
 # ScreenOff
 
 Turns your laptop screen **fully off** while Steam Remote Play keeps streaming. Windows switches to a virtual
-monitor, so the game keeps running and the laptop panel is dark: no black cover, no pointer.
+monitor, so the game keeps running and the laptop panel is switched off.
 
 ## Use
 - **Ctrl+Alt+B once:** screen off.
