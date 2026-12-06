@@ -18,8 +18,7 @@ Download from the **Releases** page:
 Needs Windows 10 or 11, 64-bit. The files are not code-signed, so SmartScreen may warn you.
 
 ## The display driver
-ScreenOff needs the SudoVDA virtual display driver. If you have [Apollo](https://github.com/ClassicOldSong/Apollo),
-you already have it. Without the driver the screen is only covered in black.
+ScreenOff needs the SudoVDA virtual display driver that ships with the software.
 
 - **Download and install** fetches exactly version **1.10.9.289** (the one ScreenOff was tested with) from this
   repository's `driver-1.10.9.289` release, and refuses the file if its SHA-256 differs.
