@@ -1,6 +1,6 @@
 # Third-party components
 
-ScreenOff's own code is MIT licensed (see `LICENSE`). The driver is not part of the app: it is a separate
+ScreenOff's own code is under the PolyForm Noncommercial License 1.0.0 (see `LICENSE`). The driver is not part of the app: it is a separate
 download (`drivers/SudoVDA-1.10.9.289.zip`) with SudoMaker's signed SudoVDA
 1.10.9.289 driver files, unchanged.
 

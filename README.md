@@ -7,7 +7,7 @@
 <p align="center">Turns a Windows laptop's screen fully off while Steam Remote Play keeps streaming the game.</p>
 
 <p align="center">
-  <a href="./LICENSE"><img src="https://img.shields.io/badge/License-MIT-22C55E?style=flat-square" alt="License: MIT"></a> <img src="https://img.shields.io/badge/Windows-10%20%7C%2011%20x64-4B5563?style=flat-square" alt="Platform: Windows 10 and 11, 64-bit"> <img src="https://img.shields.io/badge/.NET%20Framework-4.x-3776AB?style=flat-square" alt="Runtime: .NET Framework 4.x"> <img src="https://img.shields.io/badge/Version-1.0.0-F59E0B?style=flat-square" alt="Version 1.0.0">
+  <a href="./LICENSE"><img src="https://img.shields.io/badge/License-PolyForm%20Noncommercial-orange?style=flat-square" alt="License: PolyForm Noncommercial"></a> <img src="https://img.shields.io/badge/Windows-10%20%7C%2011%20x64-4B5563?style=flat-square" alt="Platform: Windows 10 and 11, 64-bit"> <img src="https://img.shields.io/badge/.NET%20Framework-4.x-3776AB?style=flat-square" alt="Runtime: .NET Framework 4.x"> <img src="https://img.shields.io/badge/Version-1.0.0-F59E0B?style=flat-square" alt="Version 1.0.0">
 </p>
 
 When you stream a game from a laptop to a TV, phone or another PC, the laptop panel stays lit for no reason.
@@ -186,6 +186,6 @@ See also [CONTRIBUTING.md](.github/CONTRIBUTING.md), [CHANGELOG.md](CHANGELOG.md
 
 ## License
 
-ScreenOff is released under the [MIT License](LICENSE). The SudoVDA driver and nefcon are third-party
+ScreenOff is released under the [PolyForm Noncommercial License 1.0.0](LICENSE): free for personal and other non-commercial use (you may not sell it or use it to make money). The SudoVDA driver and nefcon are third-party
 components with their own terms: see [THIRD-PARTY.md](THIRD-PARTY.md). ScreenOff is not affiliated with Valve
 or SudoMaker.
