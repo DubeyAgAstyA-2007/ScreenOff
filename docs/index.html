@@ -67,16 +67,32 @@
   </div>
   <section>
     <h2>How to use it</h2>
-    <p><kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>B</kbd> once turns the screen off. Press it twice quickly to turn it back on. You can pick your own shortcut, or use a 2–4 button controller combo.</p>
+    <p><kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>B</kbd> once turns the screen off. Press it twice quickly to turn it back on. You can also right-click the tray icon with your mouse, use the main window button, or launch the Steam library toggle tile.</p>
   </section>
   <section>
-    <h2>What it does</h2>
+    <h2>Shortcuts &amp; Steam Big Picture</h2>
     <ul>
-      <li>Turns the panel truly off, and switches it off again if anything wakes it.</li>
-      <li>Lets you choose the streaming resolution, refresh rate, and scale.</li>
-      <li>Can turn the screen off by itself when a game opens or Remote Play starts.</li>
-      <li>Always returns to the laptop screen after a restart or shutdown.</li>
-      <li>Installs the tested <a href="https://github.com/SudoMaker/SudoVDA">SudoVDA</a> 1.10.9.289 driver by SudoMaker, or one you browse to.</li>
+      <li><strong>Keyboard shortcuts:</strong> Customize any <kbd>Ctrl</kbd>/<kbd>Alt</kbd> or function-key shortcut, with automatic conflict checking against Windows and desktop shortcuts.</li>
+      <li><strong>Controller combos (2–4 buttons):</strong> Works with Xbox, PlayStation, Switch, and generic controllers (including triggers, D-pad, and stick pushes) via a live button-recording visualizer. Hold all but the last button and tap the last one once (off) or twice (on).</li>
+      <li><strong>Mouse &amp; tray control:</strong> Toggle the screen from the system tray menu or main window, or use Steam's Desktop Layout controller-to-mouse/chord mapping.</li>
+      <li><strong>Steam Big Picture toggle tile:</strong> Add <strong>ScreenOff</strong> and the one-click <strong>ScreenOff Toggle</strong> tile to your Steam library (with auto-generated cover/hero artwork) so you can switch the screen off or on right from Big Picture mode during Remote Play.</li>
+    </ul>
+  </section>
+  <section>
+    <h2>Automation</h2>
+    <ul>
+      <li><strong>App &amp; game launch trigger:</strong> Pick `.exe` games or apps in a multi-select list (individually enable/disable or remove) to automatically turn the screen off when they open.</li>
+      <li><strong>Optional 10 s countdown warning:</strong> Non-focus-stealing toast before turning off (on shortcut or app launch) with <strong>Cancel</strong>, <strong>Turn off now</strong>, or press the shortcut again to cancel.</li>
+      <li><strong>Steam Remote Play triggers (Experimental):</strong> Watches Steam's log to turn the laptop screen off when a Remote Play session starts and back on when it stops.</li>
+    </ul>
+  </section>
+  <section>
+    <h2>Display &amp; safety</h2>
+    <ul>
+      <li>Turns the panel truly off using <a href="https://github.com/SudoMaker/SudoVDA">SudoVDA</a> 1.10.9.289 (with 1-click install, browse, reset, and uninstall) and sets backlight brightness to 0, re-applying every second if anything wakes it.</li>
+      <li>Multi-monitor map to pick which screens turn off and which stay on, plus custom streamed resolution, refresh rate, and DPI scale.</li>
+      <li>Always returns to the laptop screen after a restart, shutdown, or sign-in, with optional crash protection.</li>
+      <li>System, Night, and Day themes with pure-black OLED mode and 5 accent colors.</li>
     </ul>
   </section>
   <footer>Windows 10/11, 64-bit. <a href="https://github.com/DubeyAgAstyA-2007/ScreenOff/blob/main/LICENSE">PolyForm Noncommercial 1.0.0</a>. Virtual display driver: <a href="https://github.com/SudoMaker/SudoVDA">SudoVDA</a> by SudoMaker. Not affiliated with Valve or SudoMaker.</footer>
