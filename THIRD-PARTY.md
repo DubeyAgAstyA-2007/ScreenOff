@@ -1,14 +1,16 @@
 # Third-party components
 
 ScreenOff's own code is MIT licensed (see `LICENSE`). The driver is not part of the app: it is a separate
-download (`SudoVDA-1.10.9.289.zip`, release `driver-1.10.9.289`) with files copied unchanged from an
-Apollo 0.4.6 installation.
+download (`drivers/SudoVDA-1.10.9.289.zip`) with SudoMaker's signed SudoVDA
+1.10.9.289 driver files, unchanged.
+
+Credit: the virtual display driver that makes ScreenOff possible is [SudoVDA](https://github.com/SudoMaker/SudoVDA)
+by [SudoMaker](https://github.com/SudoMaker). Thank you.
 
 | Component | Files | Author | Licence |
 |---|---|---|---|
 | [SudoVDA](https://github.com/SudoMaker/SudoVDA) virtual display driver | `SudoVDA.dll`, `.inf`, `.cat`, `.cer` | SudoMaker, parts © Microsoft | Its README offers "MIT and CC0 or Public Domain". The repository has no LICENSE file and no releases of its own. Files derived from Microsoft's Indirect Display driver sample are under the [Microsoft Public License (MS-PL)](https://opensource.org/license/ms-pl-html). |
 | [nefcon](https://github.com/nefarius/nefcon) | `nefconc.exe` | Nefarius Software Solutions | MIT (text included in the zip) |
-| [Apollo](https://github.com/ClassicOldSong/Apollo) | none of its own code | ClassicOldSong | GPL-3.0. It is where the driver build comes from. |
 
 ## SudoVDA licence notes
 
@@ -20,4 +22,4 @@ Apollo 0.4.6 installation.
 - Not checked: the licences of the other projects SudoVDA's README thanks (IddSampleDriver forks, edid-generator).
 
 **Before making this repository public:** ask SudoMaker to confirm (or add a LICENSE file) that redistributing
-the signed binaries is fine, or remove the driver release and point users to Apollo.
+the signed binaries is fine, or remove the `drivers` folder and point users to the SudoVDA project.

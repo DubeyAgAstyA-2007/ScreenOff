@@ -1,55 +1,160 @@
-# ScreenOff
+<p align="center">
+  <img src="./assets/icon.png" width="128" alt="ScreenOff icon: a laptop with a dark screen and a crescent moon">
+</p>
 
-Turns your laptop screen **fully off** while Steam Remote Play keeps streaming. Windows switches to a virtual
-monitor, so the game keeps running and the laptop panel is switched off.
+<h1 align="center">ScreenOff</h1>
 
-## Use
-- **Ctrl+Alt+B once:** screen off.
-- **Ctrl+Alt+B twice quickly:** screen on. A single stray press does nothing.
-- The shortcut can be changed in **Settings**.
+<p align="center">Turns a Windows laptop's screen fully off while Steam Remote Play keeps streaming the game.</p>
 
-Closing the window keeps ScreenOff in the tray.
+<p align="center">
+  <a href="./LICENSE"><img src="https://img.shields.io/badge/License-MIT-22C55E?style=flat-square" alt="License: MIT"></a> <img src="https://img.shields.io/badge/Windows-10%20%7C%2011%20x64-4B5563?style=flat-square" alt="Platform: Windows 10 and 11, 64-bit"> <img src="https://img.shields.io/badge/.NET%20Framework-4.x-3776AB?style=flat-square" alt="Runtime: .NET Framework 4.x"> <img src="https://img.shields.io/badge/Version-1.1.0-F59E0B?style=flat-square" alt="Version 1.1.0">
+</p>
 
-## Install
-Download from the **Releases** page:
-- `ScreenOff-1.0.0.msi`: installs to Program Files with Start menu and desktop shortcuts.
-- `ScreenOff-1.0.0-portable.zip`: unzip anywhere and run `ScreenOff.exe`.
+When you stream a game from a laptop to a TV, phone or another PC, the laptop panel stays lit for no reason.
+Turning it off in Windows normally stops the stream too. ScreenOff moves Windows onto a virtual monitor first,
+so the game keeps running and streaming while the laptop panel is switched off completely: no black overlay,
+no pointer, no backlight.
 
-Needs Windows 10 or 11, 64-bit. The files are not code-signed, so SmartScreen may warn you.
+## Highlights
+
+| Highlight | How it works |
+|---|---|
+| Panel truly off, game still streaming | Windows switches to a SudoVDA virtual monitor with the panel's resolution and refresh rate; the backlight is set to 0 as well. |
+| Stays off | Every second, if Win+P, the lid, sleep or a driver reset turns the panel back on, ScreenOff switches it off again. |
+| Off and on from anywhere | Keyboard shortcut, a 2 to 4 button controller combo, a Steam library tile, or the tray icon. |
+| Automatic triggers | Optionally turns off when Remote Play starts or a chosen game opens, and back on when Remote Play stops. |
+| Safe by default | Shutdown, restart and sign-in always return to the laptop screen. An optional 10 second warning lets you cancel. |
+| No dependencies | One small executable built with the C# compiler that ships with Windows. |
+
+## Architecture
+
+```text
+┌──────────────────────┐
+│       Triggers       │
+│  keyboard shortcut   │
+│  controller combo    │      ┌─────────────────┐  create/remove  ┌──────────────────────┐
+│  Steam library tile  │─────▶│    ScreenOff    │────────────────▶│  SudoVDA virtual     │
+│  Remote Play start   │      │  (tray app)     │                 │  display driver      │
+│  app or game opens   │      └─────────────────┘                 └──────────────────────┘
+└──────────────────────┘               │                                    │
+                                       │ display topology,                  │ virtual monitor
+                                       │ backlight 0                        ▼
+                                       ▼                          ┌──────────────────────┐
+                             ┌─────────────────┐                  │  Game runs here,     │
+                             │  Laptop panel   │                  │  Steam streams it    │
+                             │  switched off   │                  └──────────────────────┘
+                             └─────────────────┘
+```
+
+| File | Role |
+|---|---|
+| [`src/ScreenOff.cs`](src/ScreenOff.cs) | Entry point, tray icon, turning the screen off and on, the guard timer, settings. |
+| [`src/Monitors.cs`](src/Monitors.cs) | Lists monitors and changes which ones Windows shows. |
+| [`src/Driver.cs`](src/Driver.cs) | Installs, checks and removes the SudoVDA driver (in an elevated copy of the app). |
+| [`src/Triggers.cs`](src/Triggers.cs) | Steam Remote Play log watcher, app start watcher, controller input (XInput and other game controllers). |
+| [`src/MainWindow.cs`](src/MainWindow.cs) | The Home and Settings window. |
+| [`src/Controls.cs`](src/Controls.cs), [`src/Dialogs.cs`](src/Dialogs.cs), [`src/AppList.cs`](src/AppList.cs) | Custom-drawn controls and dialogs. |
+| [`src/SteamArt.cs`](src/SteamArt.cs) | Steam library tile artwork and the Steam shortcut lookup. |
+
+## Screenshots
+
+<img src="docs/home.png" width="420" alt="ScreenOff Home page showing the screen status and the streamed resolution"> <img src="docs/settings.png" width="420" alt="ScreenOff Settings page with shortcut, behavior and driver options">
+
+## Quick Install
+
+Download one of these from the [Releases](https://github.com/DubeyAgAstyA-2007/ScreenOff/releases) page:
+
+| File | What it does |
+|---|---|
+| `ScreenOff-1.1.0.msi` | Setup wizard. Installs to Program Files, with optional desktop and Start menu shortcuts, and starts with Windows. Includes an "Uninstall ScreenOff" Start menu entry. |
+| `ScreenOff-1.1.0-portable.zip` | Unzip anywhere and run `ScreenOff.exe`. |
+
+Requirements: Windows 10 or 11, 64-bit. The files are not code-signed, so SmartScreen may show a warning.
+
+## Quick Start
+
+1. Start ScreenOff. On first run, open **Settings > Virtual display driver** and choose **Install**.
+   Windows asks for administrator rights.
+2. Start a Steam Remote Play session.
+3. Press **Ctrl+Alt+B** once: the laptop screen turns off and the game keeps streaming.
+4. Press **Ctrl+Alt+B** twice quickly: the laptop screen comes back. A single stray press does nothing.
+
+Closing the window keeps ScreenOff running in the tray.
+
+## Usage
+
+### Shortcuts
+
+| Input | Screen off | Screen on |
+|---|---|---|
+| Keyboard (default **Ctrl+Alt+B**, changeable) | Press once | Press twice quickly |
+| Controller (default **View + Menu**, changeable) | Hold all but the last button, tap the last one once | Same, tap the last one twice |
+| Steam library tile "ScreenOff Toggle" | Play | Play again |
+
+The controller combo can use 2 to 4 buttons, including LT, RT, the D-pad and stick pushes. Xbox-style pads and
+the virtual pads Steam creates are read through XInput; PlayStation, Switch and other controllers through
+Windows' game controller API. Use 3 or 4 buttons if a game already uses your combo.
+
+### Pages and settings
+
+The **Home** page shows the screen state and sets the streamed screen's resolution, refresh rate and scale
+while the laptop screen is off. **Settings** holds the rest:
+
+| Section | Options |
+|---|---|
+| Keyboard, Controller | Record a new shortcut. |
+| Behavior | Start with Windows; keep the screen off if ScreenOff crashes; keep running in the tray; warn 10 s before turning off. |
+| Appearance | Theme and accent color. |
+| Virtual display driver | Install, browse to a driver, uninstall or reset. |
+| Add to Steam library | Adds ScreenOff and the off/on tile to Steam, which is easier to reach in Big Picture mode. |
+
+The **Automation** page turns the screen off when Remote Play starts or a listed app or game opens, and back on
+when Remote Play stops. The Remote Play triggers read Steam's log and are experimental.
+
+### Getting the screen back by hand
+
+Press the shortcut twice. If ScreenOff is not running, press Win+P and choose "PC screen only", or restart the PC.
 
 ## The display driver
-ScreenOff needs the SudoVDA virtual display driver that ships with the software.
 
-- **Download and install** fetches exactly version **1.10.9.289** (the one ScreenOff was tested with) from this
-  repository's `driver-1.10.9.289` release, and refuses the file if its SHA-256 differs.
-  This only works once the repository is public.
-- **Browse** installs a driver you have locally. Pick `SudoVDA.inf` (or a `.zip`) that comes with `SudoVDA.dll`,
-  `sudovda.cat`, `sudovda.cer` and `nefconc.exe`. Apollo has them in `drivers\sudovda`. Other versions ship
-  inside Apollo releases and are untested.
-- **Delete** (Settings) removes the driver and its certificate. Apollo's virtual display stops working too.
+ScreenOff needs the [SudoVDA](https://github.com/SudoMaker/SudoVDA) virtual display driver by
+[SudoMaker](https://github.com/SudoMaker). Without it, the screen can only be covered in black.
 
-Installing adds the driver's own certificate (`sudovda@su.mk`) to Windows' trusted certificates, so your PC
-will trust software signed with it. Windows asks for administrator rights first.
+- **Install** downloads exactly version 1.10.9.289, the version ScreenOff is tested with, from this repository's
+  [`drivers`](drivers) folder, and refuses the file if its SHA-256 differs. **Reset** uses the same file.
+  The download works only while this repository is public.
+- **Browse** installs a driver you already have: pick `SudoVDA.inf` or a `.zip` that also contains `SudoVDA.dll`,
+  `sudovda.cat`, `sudovda.cer` and `nefconc.exe`. Other versions are untested.
+- **Uninstall** removes the driver and its certificate. Other apps that use this driver stop working too.
 
-## What keeps the screen off
-- The panel is switched off completely and the backlight is set to 0.
-- Every second, if something turns the panel back on (Win+P, lid, sleep, driver reset), it is switched off again.
-- Restarting ScreenOff while the screen is off keeps it off.
-- **Crash protection** (Settings; restart the PC to apply): the virtual monitor stays even if ScreenOff crashes.
-  Without it, a crash turns the screen back on after 3 seconds.
-- Shutdown, restart, sign-out and sign-in always end up on the laptop screen.
+Installing adds the driver's own certificate (`sudovda@su.mk`) to Windows' trusted certificates, so Windows will
+trust software signed with it. Windows asks for administrator rights first.
 
-## Getting the screen back by hand
-Press the shortcut twice. If ScreenOff isn't running: Win+P, then "PC screen only", or restart the PC.
+**Crash protection** (Settings > Behavior, applies after a restart) keeps the virtual monitor even if ScreenOff
+crashes. Without it, a crash turns the laptop screen back on after 3 seconds.
+[`scripts/disable-watchdog.ps1`](scripts/disable-watchdog.ps1) does the same from PowerShell (`-Undo` reverts it).
 
 ## Build from source
-No installs needed to build the app (it uses the C# compiler that ships with Windows):
 
-    .\build.ps1
-    .\test.ps1        # self-check; the driver checks need dist\SudoVDA-1.10.9.289.zip
-    .\package.ps1 -Wix <WiX 3.14 bin folder>
+Nothing to install: the build uses the C# compiler included with Windows (.NET Framework 4).
 
-`disable-watchdog.ps1` is the script form of the Crash protection switch (`-Undo` reverts it).
+```powershell
+.\build.ps1      # builds ScreenOff.exe
+.\test.ps1       # self-checks; the driver checks use drivers\SudoVDA-1.10.9.289.zip
+.\package.ps1 -Wix "<WiX 3.14 bin folder>" -Version 1.1.0   # dist\ScreenOff-1.1.0.msi and portable zip
+```
 
-## Licence
-MIT. Third-party parts: see [THIRD-PARTY.md](THIRD-PARTY.md).
+```text
+src/          C# source of the app
+installer/    WiX setup definition and installer artwork script
+scripts/      Icon generator and the crash protection script
+assets/       App icon
+drivers/      SudoVDA 1.10.9.289 driver package
+docs/         Project web page and screenshots
+```
+
+## License
+
+ScreenOff is released under the [MIT License](LICENSE). The SudoVDA driver and nefcon are third-party
+components with their own terms: see [THIRD-PARTY.md](THIRD-PARTY.md). ScreenOff is not affiliated with Valve
+or SudoMaker.
