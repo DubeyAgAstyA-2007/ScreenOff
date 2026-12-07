@@ -27,7 +27,7 @@ body:
       options:
         - Turning the screen off or on
         - Keyboard or controller shortcut
-        - Automation (Remote Play, apps)
+        - Automation (Remote Play, apps, timers)
         - Steam library tile
         - Window and settings
         - Installer

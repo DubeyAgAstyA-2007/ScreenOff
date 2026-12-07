@@ -41,7 +41,7 @@ body:
         - label: Controller combo
         - label: Steam library tile
         - label: Tray icon or the ScreenOff window
-        - label: Automatically (Remote Play started or an app opened)
+        - label: Automatically (Remote Play, an app opening, or a timer)
   - type: dropdown
     id: version
     attributes:

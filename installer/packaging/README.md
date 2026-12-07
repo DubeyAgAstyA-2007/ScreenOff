@@ -3,7 +3,7 @@
 | Manager | Manifest | Installs |
 |---|---|---|
 | winget | [`winget/manifests/d/DubeyAgAstyA-2007/ScreenOff/<version>/`](winget/manifests/d/DubeyAgAstyA-2007/ScreenOff) | `ScreenOff-<version>.msi` |
-| Scoop | [`../../../bucket/screenoff.json`](../../../bucket/screenoff.json) | `ScreenOff-<version>-portable.zip` |
+| Scoop | [`../../../bucket/screenoff.json`](../../bucket/screenoff.json) | `ScreenOff-<version>-portable.zip` |
 
 Both download from the GitHub release tagged `v<version>`. The SHA-256 hashes must match the exact files
 attached to that release: every rebuild of the MSI or zip changes them.

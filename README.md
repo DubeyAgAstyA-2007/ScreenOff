@@ -37,6 +37,7 @@ no pointer, no backlight.
 │  Steam library tile  │─────>│    ScreenOff    │────────────────>│  SudoVDA virtual     │
 │  Remote Play start   │      │  (tray app)     │                 │  display driver      │
 │  app or game opens   │      └─────────────────┘                 └──────────────────────┘
+│  timer               │               │                                    │
 └──────────────────────┘               │                                    │
                                        │ display topology,                  │ virtual monitor
                                        │ backlight 0                        v
@@ -53,13 +54,13 @@ no pointer, no backlight.
 | [`src/Monitors.cs`](src/Monitors.cs) | Lists monitors and changes which ones Windows shows. |
 | [`src/Driver.cs`](src/Driver.cs) | Installs, checks and removes the SudoVDA driver (in an elevated copy of the app). |
 | [`src/Triggers.cs`](src/Triggers.cs) | Steam Remote Play log watcher, app start watcher, controller input (XInput and other game controllers). |
-| [`src/MainWindow.cs`](src/MainWindow.cs) | The Home and Settings window. |
+| [`src/MainWindow.cs`](src/MainWindow.cs) | The Home, Automation and Settings window. |
 | [`src/Controls.cs`](src/Controls.cs), [`src/Dialogs.cs`](src/Dialogs.cs), [`src/AppList.cs`](src/AppList.cs) | Custom-drawn controls and dialogs. |
 | [`src/SteamArt.cs`](src/SteamArt.cs) | Steam library tile artwork and the Steam shortcut lookup. |
 
 ## Screenshots
 
-<img src="docs/home.png" width="250" alt="ScreenOff Home page: screen status, shortcuts and the streamed screen resolution"> <img src="docs/automation.png" width="250" alt="ScreenOff Automation page: turn off when a game opens or Remote Play starts"> <img src="docs/settings.png" width="250" alt="ScreenOff Settings page: keyboard and controller shortcuts and behavior switches">
+<img src="docs/home.png" width="250" alt="ScreenOff Home page: screen status, shortcuts and the streamed screen resolution"> <img src="docs/automation.png" width="250" alt="ScreenOff Automation page: turn off when a game opens or Remote Play starts, and timers"> <img src="docs/settings.png" width="250" alt="ScreenOff Settings page: keyboard and controller shortcuts and behavior switches">
 
 ## Quick Install
 
@@ -171,7 +172,7 @@ Nothing to install: the build uses the C# compiler included with Windows (.NET F
 src/          C# source of the app
 scripts/      Build, packaging, icon generator and crash protection scripts
 installer/    WiX setup definition, artwork script, winget manifests and release steps
-assets/       App icon
+assets/       App icon and the Add to Steam step pictures
 drivers/      SudoVDA 1.10.9.289 driver package
 bucket/       Scoop manifest
 docs/         Project web page and screenshots
