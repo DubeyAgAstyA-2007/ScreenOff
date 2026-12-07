@@ -6,8 +6,22 @@
     <Package InstallerVersion="500" Compressed="yes" InstallScope="perMachine" Platform="x64" />
     <MajorUpgrade DowngradeErrorMessage="A newer version of ScreenOff is already installed." />
     <MediaTemplate EmbedCab="yes" />
-    <Icon Id="AppIcon.exe" SourceFile="..\icon.ico" />
+    <Icon Id="AppIcon.exe" SourceFile="..\assets\icon.ico" />
     <Property Id="ARPPRODUCTICON" Value="AppIcon.exe" />
+    <Property Id="ARPHELPLINK" Value="https://github.com/DubeyAgAstyA-2007/ScreenOff" />
+    <Property Id="ARPURLINFOABOUT" Value="https://github.com/DubeyAgAstyA-2007/ScreenOff" />
+
+    <Property Id="WIXUI_INSTALLDIR" Value="INSTALLDIR" />
+    <Property Id="DESKTOPSHORTCUT" Value="1" Secure="yes" />
+    <Property Id="STARTMENUSHORTCUT" Value="1" Secure="yes" />
+    <Property Id="WIXUI_EXITDIALOGOPTIONALCHECKBOXTEXT" Value="Open ScreenOff now" />
+    <Property Id="WIXUI_EXITDIALOGOPTIONALCHECKBOX" Value="1" />
+    <Property Id="WIXUI_EXITDIALOGOPTIONALTEXT" Value="ScreenOff starts with Windows and waits in the tray (the ^ icons by the clock). Switch this off in ScreenOff &gt; Settings." />
+    <Property Id="WixShellExecTarget" Value="[#Exe]" />
+    <CustomAction Id="LaunchApplication" BinaryKey="WixCA" DllEntry="WixShellExec" Impersonate="yes" />
+
+    <WixVariable Id="WixUIBannerBmp" Value="banner.bmp" />
+    <WixVariable Id="WixUIDialogBmp" Value="dialog.bmp" />
 
     <Directory Id="TARGETDIR" Name="SourceDir">
       <Directory Id="ProgramFiles64Folder">
@@ -31,22 +45,125 @@
 
     <DirectoryRef Id="INSTALLDIR">
       <Component Id="App" Guid="*" Win64="yes">
-        <File Id="Exe" Source="..\ScreenOff.exe" KeyPath="yes">
-          <Shortcut Id="MenuLink" Directory="ProgramMenuFolder" Name="ScreenOff" Advertise="yes" Icon="AppIcon.exe" WorkingDirectory="INSTALLDIR" />
-          <Shortcut Id="DesktopLink" Directory="DesktopFolder" Name="ScreenOff" Advertise="yes" Icon="AppIcon.exe" WorkingDirectory="INSTALLDIR" />
-        </File>
+        <File Id="Exe" Source="..\ScreenOff.exe" KeyPath="yes" />
         <RemoveFile Id="RemoveStartupLink" Directory="UserStartup" Name="ScreenOff.lnk" On="uninstall" />
       </Component>
+      <!-- Start with Windows from the first sign-in: the same Run entry the app's switch uses, so Task Manager lists it right away.
+           Written for the user who installs; the app's switch can turn it off, and uninstall removes it. -->
+      <Component Id="AutoStart" Guid="4C7A2E19-6B3D-4F8A-9E15-2D8C0B7F6A31" Win64="yes">
+        <RegistryValue Root="HKCU" Key="Software\Microsoft\Windows\CurrentVersion\Run" Name="ScreenOff"
+                       Type="string" Value="&quot;[INSTALLDIR]ScreenOff.exe&quot; /boot" KeyPath="yes" />
+      </Component>
+      <!-- The Steam tile: a copy that only flips the screen. Shipped here because Program Files is read-only for the app. -->
+      <Component Id="Toggle" Guid="*" Win64="yes"><File Id="ToggleExe" Name="ScreenOff Toggle.exe" Source="..\ScreenOff.exe" KeyPath="yes" /></Component>
       <Component Id="Readme" Guid="*" Win64="yes"><File Id="ReadmeFile" Source="..\README.md" KeyPath="yes" /></Component>
       <Component Id="License" Guid="*" Win64="yes"><File Id="LicenseFile" Source="..\LICENSE" KeyPath="yes" /></Component>
       <Component Id="ThirdParty" Guid="*" Win64="yes"><File Id="ThirdPartyFile" Source="..\THIRD-PARTY.md" KeyPath="yes" /></Component>
     </DirectoryRef>
 
+    <DirectoryRef Id="DesktopFolder">
+      <Component Id="DesktopShortcut" Guid="*" Win64="yes">
+        <Condition>DESKTOPSHORTCUT</Condition>
+        <Shortcut Id="DesktopLink" Name="ScreenOff" Description="Turn the laptop screen off during Steam Remote Play"
+                  Target="[#Exe]" WorkingDirectory="INSTALLDIR" Icon="AppIcon.exe" />
+        <RegistryValue Root="HKCU" Key="Software\ScreenOff" Name="DesktopShortcut" Type="integer" Value="1" KeyPath="yes" />
+      </Component>
+    </DirectoryRef>
+
+    <DirectoryRef Id="ProgramMenuFolder">
+      <Component Id="StartMenuShortcut" Guid="*" Win64="yes">
+        <Condition>STARTMENUSHORTCUT</Condition>
+        <Shortcut Id="MenuLink" Name="ScreenOff" Description="Turn the laptop screen off during Steam Remote Play"
+                  Target="[#Exe]" WorkingDirectory="INSTALLDIR" Icon="AppIcon.exe" />
+        <!-- Windows' own right-click Uninstall on a desktop app always opens Settings; this entry removes it straight away. -->
+        <Shortcut Id="UninstallLink" Name="Uninstall ScreenOff" Description="Remove ScreenOff from this PC"
+                  Target="[System64Folder]msiexec.exe" Arguments="/x [ProductCode]" />
+        <RegistryValue Root="HKCU" Key="Software\ScreenOff" Name="StartMenuShortcut" Type="integer" Value="1" KeyPath="yes" />
+      </Component>
+    </DirectoryRef>
+
     <Feature Id="Main" Level="1">
       <ComponentRef Id="App" />
+      <ComponentRef Id="Toggle" />
       <ComponentRef Id="Readme" />
       <ComponentRef Id="License" />
       <ComponentRef Id="ThirdParty" />
+      <ComponentRef Id="DesktopShortcut" />
+      <ComponentRef Id="StartMenuShortcut" />
     </Feature>
+    <!-- Own feature: separate from Main so switching Start with Windows off in the app sticks across repairs. -->
+    <Feature Id="Startup" Level="1">
+      <ComponentRef Id="AutoStart" />
+    </Feature>
+
+    <UI Id="ScreenOffUI">
+      <TextStyle Id="WixUI_Font_Normal" FaceName="Segoe UI" Size="9" />
+      <TextStyle Id="WixUI_Font_Bigger" FaceName="Segoe UI" Size="12" />
+      <TextStyle Id="WixUI_Font_Title" FaceName="Segoe UI" Size="9" Bold="yes" />
+      <Property Id="DefaultUIFont" Value="WixUI_Font_Normal" />
+      <Property Id="WixUI_Mode" Value="InstallDir" />
+      <Dialog Id="TasksDlg" Width="370" Height="270" Title="!(loc.InstallDirDlg_Title)">
+        <Control Id="BannerBitmap" Type="Bitmap" X="0" Y="0" Width="370" Height="44" TabSkip="no" Text="WixUI_Bmp_Banner" />
+        <Control Id="Title" Type="Text" X="15" Y="6" Width="200" Height="15" Transparent="yes" NoPrefix="yes" Text="{\WixUI_Font_Title}Additional tasks" />
+        <Control Id="Description" Type="Text" X="25" Y="23" Width="280" Height="15" Transparent="yes" NoPrefix="yes" Text="Choose shortcuts for ScreenOff." />
+        <Control Id="BannerLine" Type="Line" X="0" Y="44" Width="370" Height="0" />
+
+        <Control Id="DesktopShortcutCheckBox" Type="CheckBox" X="20" Y="60" Width="330" Height="17"
+                 Property="DESKTOPSHORTCUT" CheckBoxValue="1" Text="Create a desktop shortcut" />
+        <Control Id="StartMenuShortcutCheckBox" Type="CheckBox" X="20" Y="84" Width="330" Height="17"
+                 Property="STARTMENUSHORTCUT" CheckBoxValue="1" Text="Add ScreenOff to the Start menu" />
+        <Control Id="PinTip" Type="Text" X="20" Y="116" Width="330" Height="40" NoPrefix="yes"
+                 Text="Tip: Windows lets only you pin apps. After installing, right-click ScreenOff in the Start menu and choose Pin to Start or Pin to taskbar." />
+
+        <Control Id="BottomLine" Type="Line" X="0" Y="234" Width="370" Height="0" />
+        <Control Id="Back" Type="PushButton" X="180" Y="243" Width="56" Height="17" Text="!(loc.WixUIBack)" />
+        <Control Id="Next" Type="PushButton" X="236" Y="243" Width="56" Height="17" Default="yes" Text="!(loc.WixUINext)" />
+        <Control Id="Cancel" Type="PushButton" X="304" Y="243" Width="56" Height="17" Cancel="yes" Text="!(loc.WixUICancel)">
+          <Publish Event="SpawnDialog" Value="CancelDlg">1</Publish>
+        </Control>
+      </Dialog>
+
+      <DialogRef Id="BrowseDlg" />
+      <DialogRef Id="CancelDlg" />
+      <DialogRef Id="DiskCostDlg" />
+      <DialogRef Id="ErrorDlg" />
+      <DialogRef Id="FatalError" />
+      <DialogRef Id="FilesInUse" />
+      <DialogRef Id="InvalidDirDlg" />
+      <DialogRef Id="MsiRMFilesInUse" />
+      <DialogRef Id="OutOfDiskDlg" />
+      <DialogRef Id="OutOfRbDiskDlg" />
+      <DialogRef Id="PrepareDlg" />
+      <DialogRef Id="ProgressDlg" />
+      <DialogRef Id="ResumeDlg" />
+      <DialogRef Id="UserExit" />
+
+      <Publish Dialog="WelcomeDlg" Control="Next" Event="NewDialog" Value="InstallDirDlg">NOT Installed</Publish>
+      <Publish Dialog="WelcomeDlg" Control="Next" Event="NewDialog" Value="VerifyReadyDlg">Installed AND PATCH</Publish>
+
+      <Publish Dialog="InstallDirDlg" Control="Back" Event="NewDialog" Value="WelcomeDlg">1</Publish>
+      <Publish Dialog="InstallDirDlg" Control="Next" Event="SetTargetPath" Value="[WIXUI_INSTALLDIR]" Order="1">1</Publish>
+      <Publish Dialog="InstallDirDlg" Control="Next" Event="DoAction" Value="WixUIValidatePath" Order="2">NOT WIXUI_DONTVALIDATEPATH</Publish>
+      <Publish Dialog="InstallDirDlg" Control="Next" Event="SpawnDialog" Value="InvalidDirDlg" Order="3"><![CDATA[NOT WIXUI_DONTVALIDATEPATH AND WIXUI_INSTALLDIR_VALID<>"1"]]></Publish>
+      <Publish Dialog="InstallDirDlg" Control="Next" Event="NewDialog" Value="TasksDlg" Order="4"><![CDATA[WIXUI_DONTVALIDATEPATH OR WIXUI_INSTALLDIR_VALID="1"]]></Publish>
+      <Publish Dialog="InstallDirDlg" Control="ChangeFolder" Property="_BrowseProperty" Value="[WIXUI_INSTALLDIR]" Order="1">1</Publish>
+      <Publish Dialog="InstallDirDlg" Control="ChangeFolder" Event="SpawnDialog" Value="BrowseDlg" Order="2">1</Publish>
+
+      <Publish Dialog="TasksDlg" Control="Back" Event="NewDialog" Value="InstallDirDlg">1</Publish>
+      <Publish Dialog="TasksDlg" Control="Next" Event="NewDialog" Value="VerifyReadyDlg">1</Publish>
+
+      <Publish Dialog="VerifyReadyDlg" Control="Back" Event="NewDialog" Value="TasksDlg" Order="1">NOT Installed</Publish>
+      <Publish Dialog="VerifyReadyDlg" Control="Back" Event="NewDialog" Value="MaintenanceTypeDlg" Order="2">Installed AND NOT PATCH</Publish>
+      <Publish Dialog="VerifyReadyDlg" Control="Back" Event="NewDialog" Value="WelcomeDlg" Order="2">Installed AND PATCH</Publish>
+
+      <Publish Dialog="MaintenanceWelcomeDlg" Control="Next" Event="NewDialog" Value="MaintenanceTypeDlg">1</Publish>
+      <Publish Dialog="MaintenanceTypeDlg" Control="RepairButton" Event="NewDialog" Value="VerifyReadyDlg">1</Publish>
+      <Publish Dialog="MaintenanceTypeDlg" Control="RemoveButton" Event="NewDialog" Value="VerifyReadyDlg">1</Publish>
+      <Publish Dialog="MaintenanceTypeDlg" Control="Back" Event="NewDialog" Value="MaintenanceWelcomeDlg">1</Publish>
+
+      <Publish Dialog="ExitDialog" Control="Finish" Event="DoAction" Value="LaunchApplication" Order="1">WIXUI_EXITDIALOGOPTIONALCHECKBOX = 1 and NOT Installed</Publish>
+      <Publish Dialog="ExitDialog" Control="Finish" Event="EndDialog" Value="Return" Order="999">1</Publish>
+    </UI>
+    <UIRef Id="WixUI_Common" />
   </Product>
 </Wix>

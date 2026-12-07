@@ -50,6 +50,6 @@ for ($i = 0; $i -lt $sizes.Count; $i++) {
 }
 foreach ($p in $pngs) { $bw.Write($p) }
 $bw.Flush()
-[System.IO.File]::WriteAllBytes("$PSScriptRoot\icon.ico", $out.ToArray())
-[System.IO.File]::WriteAllBytes("$PSScriptRoot\icon-preview.png", $pngs[-1])
-Write-Host "Wrote $PSScriptRoot\icon.ico"
+[System.IO.File]::WriteAllBytes("$PSScriptRoot\..\assets\icon.ico", $out.ToArray())
+[System.IO.File]::WriteAllBytes("$PSScriptRoot\..\assets\icon-preview.png", $pngs[-1])
+Write-Host "Wrote assets\icon.ico"

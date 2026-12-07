@@ -2,3 +2,6 @@
 dist/
 *.exe
 icon-preview.png
+installer/*.bmp
+installer/*.wixobj
+.codeatlas-sa/
