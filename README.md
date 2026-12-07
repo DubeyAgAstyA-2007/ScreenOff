@@ -158,20 +158,19 @@ crashes. Without it, a crash turns the laptop screen back on after 3 seconds.
 Nothing to install: the build uses the C# compiler included with Windows (.NET Framework 4).
 
 ```powershell
-.\build.ps1      # builds ScreenOff.exe
-.\test.ps1       # self-checks; the driver checks use drivers\SudoVDA-1.10.9.289.zip
-.\package.ps1 -Wix "<WiX 3.14 bin folder>" -Version 1.1.0   # dist\ScreenOff-1.1.0.msi and portable zip
+.\scripts\build.ps1      # builds ScreenOff.exe
+.\scripts\test.ps1       # self-checks; the driver checks use drivers\SudoVDA-1.10.9.289.zip
+.\scripts\package.ps1 -Wix "<WiX 3.14 bin folder>" -Version 1.1.0   # dist\ScreenOff-1.1.0.msi and portable zip
 ```
 
 ```text
 src/          C# source of the app
-installer/    WiX setup definition and installer artwork script
-scripts/      Icon generator and the crash protection script
+scripts/      Build, test, packaging, icon generator and crash protection scripts
+installer/    WiX setup definition, artwork script, winget manifests and release steps
 assets/       App icon
 drivers/      SudoVDA 1.10.9.289 driver package
-packaging/    winget manifests and release steps
 bucket/       Scoop manifest
-docs/         Project web page, screenshots and wiki pages
+docs/         Project web page and screenshots
 ```
 
 ## Help and feedback
@@ -183,7 +182,7 @@ docs/         Project web page, screenshots and wiki pages
 | An idea to talk through | [Discussions > Ideas](https://github.com/DubeyAgAstyA-2007/ScreenOff/discussions/categories/ideas) |
 | A bug, controller or driver problem, or a feature request | [New issue](https://github.com/DubeyAgAstyA-2007/ScreenOff/issues/new/choose) (pick a form) |
 
-See also [CONTRIBUTING.md](CONTRIBUTING.md), [CHANGELOG.md](CHANGELOG.md) and [SECURITY.md](SECURITY.md).
+See also [CONTRIBUTING.md](.github/CONTRIBUTING.md), [CHANGELOG.md](CHANGELOG.md) and [SECURITY.md](.github/SECURITY.md).
 
 ## License
 

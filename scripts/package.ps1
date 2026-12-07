@@ -2,8 +2,9 @@
 # Needs WiX 3.14 for the .msi: pass -Wix <its bin folder>, or set the WIX environment variable.
 param([string]$Wix = $(if ($env:WIX) { Join-Path $env:WIX 'bin' }), [string]$Version = '1.1.0')
 $ErrorActionPreference = 'Stop'
-Set-Location $PSScriptRoot
-powershell -NoProfile -ExecutionPolicy Bypass -File .\build.ps1
+$root = Split-Path -Parent $PSScriptRoot
+Set-Location $root
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\build.ps1
 if ($LASTEXITCODE -ne 0) { throw 'build failed' }
 powershell -NoProfile -ExecutionPolicy Bypass -File .\installer\make-art.ps1
 if ($LASTEXITCODE -ne 0) { throw 'make-art failed' }

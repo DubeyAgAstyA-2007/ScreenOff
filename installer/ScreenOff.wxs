@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- Built by ..\package.ps1 with WiX 3.14. -->
+<!-- Built by ..\scripts\package.ps1 with WiX 3.14. -->
 <Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
   <Product Id="*" Name="ScreenOff" Language="1033" Version="$(var.Version)" Manufacturer="ScreenOff"
            UpgradeCode="7B1E4C52-9A0D-4F6E-8C21-3D5A7E9B0F14">

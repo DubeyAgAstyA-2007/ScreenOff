@@ -1,7 +1,8 @@
 # Self-check for the shortcut rules and the driver file handling. Installs nothing.
-# Run after build.ps1; the driver checks need drivers\SudoVDA-1.10.9.289.zip.
+# Run after scripts\build.ps1; the driver checks need drivers\SudoVDA-1.10.9.289.zip.
 $ErrorActionPreference = 'Stop'
-$asm = [Reflection.Assembly]::Load([IO.File]::ReadAllBytes("$PSScriptRoot\ScreenOff.exe"))
+$root = Split-Path -Parent $PSScriptRoot
+$asm = [Reflection.Assembly]::Load([IO.File]::ReadAllBytes("$root\ScreenOff.exe"))
 $flags = [Reflection.BindingFlags]'Public,NonPublic,Static'
 function Invoke-App($type, $name, [object[]]$a) { ($asm.GetType($type).GetMethods($flags) | Where-Object { $_.Name -eq $name -and $_.GetParameters().Count -eq $a.Count } | Select-Object -First 1).Invoke($null, $a) }
 function Assert($cond, $what) { if (-not $cond) { throw "FAIL: $what" }; "PASS: $what" }
@@ -121,7 +122,7 @@ $st.GetField('MonOff').GetValue($null)['ext2'] = $false
 Assert (-not (Invoke-App Screens TurnsOff @($ext2, $list))) 'saved choice wins over the default'
 $st.GetField('MonOff').GetValue($null).Clear()
 
-$zip = "$PSScriptRoot\drivers\SudoVDA-1.10.9.289.zip"
+$zip = "$root\drivers\SudoVDA-1.10.9.289.zip"
 Invoke-App Driver CheckPinned @(, [IO.File]::ReadAllBytes($zip))
 'PASS: release zip matches the pinned hash'
 Assert (Throws { Invoke-App Driver CheckPinned @(, [byte[]](1, 2, 3)) }) 'wrong download refused'
