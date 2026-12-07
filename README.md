@@ -69,7 +69,20 @@ Download one of these from the [Releases](https://github.com/DubeyAgAstyA-2007/S
 | `ScreenOff-1.1.0.msi` | Setup wizard. Installs to Program Files, with optional desktop and Start menu shortcuts, and starts with Windows. Includes an "Uninstall ScreenOff" Start menu entry. |
 | `ScreenOff-1.1.0-portable.zip` | Unzip anywhere and run `ScreenOff.exe`. |
 
-Requirements: Windows 10 or 11, 64-bit. The files are not code-signed, so SmartScreen may show a warning.
+Requirements: Windows 10 or 11, 64-bit.
+
+### About the Windows warning
+
+ScreenOff is my first app, made by an independent first-time developer. It is not signed with a paid
+code-signing certificate and is not downloaded often yet, so Windows does not recognise it. You may see:
+
+- **In the browser:** "ScreenOff-1.1.0.msi isn't commonly downloaded". Choose **...** > **Keep** > **Keep anyway**.
+- **When you open it:** "Windows protected your PC" (Microsoft Defender SmartScreen). Choose **More info** >
+  **Run anyway**.
+
+This warning means "unknown publisher", not "virus found". The full source code is in this repository, and you
+can build the app yourself (see [Build from source](#build-from-source)). Only run files you downloaded from
+this repository's Releases page.
 
 ## Quick Start
 
@@ -122,7 +135,6 @@ ScreenOff needs the [SudoVDA](https://github.com/SudoMaker/SudoVDA) virtual disp
 
 - **Install** downloads exactly version 1.10.9.289, the version ScreenOff is tested with, from this repository's
   [`drivers`](drivers) folder, and refuses the file if its SHA-256 differs. **Reset** uses the same file.
-  The download works only while this repository is public.
 - **Browse** installs a driver you already have: pick `SudoVDA.inf` or a `.zip` that also contains `SudoVDA.dll`,
   `sudovda.cat`, `sudovda.cer` and `nefconc.exe`. Other versions are untested.
 - **Uninstall** removes the driver and its certificate. Other apps that use this driver stop working too.
@@ -150,6 +162,8 @@ installer/    WiX setup definition and installer artwork script
 scripts/      Icon generator and the crash protection script
 assets/       App icon
 drivers/      SudoVDA 1.10.9.289 driver package
+packaging/    winget manifests and release steps
+bucket/       Scoop manifest
 docs/         Project web page and screenshots
 ```
 

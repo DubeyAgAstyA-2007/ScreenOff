@@ -1,0 +1,16 @@
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.installer.1.6.0.schema.json
+PackageIdentifier: DubeyAgAstyA-2007.ScreenOff
+PackageVersion: 1.1.0
+MinimumOSVersion: 10.0.0.0
+InstallerType: wix
+Scope: machine
+UpgradeBehavior: install
+ProductCode: '{EEB5F1E4-0A66-4576-86B9-510C1F11F97B}'
+AppsAndFeaturesEntries:
+- UpgradeCode: '{7B1E4C52-9A0D-4F6E-8C21-3D5A7E9B0F14}'
+Installers:
+- Architecture: x64
+  InstallerUrl: https://github.com/DubeyAgAstyA-2007/ScreenOff/releases/download/v1.1.0/ScreenOff-1.1.0.msi
+  InstallerSha256: 77C2B8E52F5B9059135B39B387CDB78853D8C65FA6826610573079871E611296
+ManifestType: installer
+ManifestVersion: 1.6.0
