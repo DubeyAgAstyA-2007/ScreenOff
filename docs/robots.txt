@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://dubeyagastya-2007.github.io/ScreenOff/sitemap.xml

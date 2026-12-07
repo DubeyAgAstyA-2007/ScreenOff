@@ -3,8 +3,38 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>ScreenOff: laptop screen off during Steam Remote Play</title>
-<meta name="description" content="A small Windows utility that turns the laptop screen fully off while Steam Remote Play keeps streaming.">
+<title>ScreenOff — Turn Off Laptop Screen During Steam Remote Play</title>
+<meta name="description" content="Turn a Windows 10 or 11 laptop screen completely off while Steam Remote Play keeps streaming. Uses a SudoVDA virtual display—no HDMI dummy plug or black overlay needed.">
+<meta name="keywords" content="ScreenOff, Steam Remote Play, turn off laptop screen, virtual display, SudoVDA, Moonlight, Sunshine, Windows 10, Windows 11, dummy plug alternative">
+<link rel="canonical" href="https://dubeyagastya-2007.github.io/ScreenOff/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="ScreenOff — Laptop Screen Off During Steam Remote Play">
+<meta property="og:description" content="Switches Windows to a SudoVDA virtual monitor so your laptop panel turns completely off while Steam Remote Play keeps streaming.">
+<meta property="og:url" content="https://dubeyagastya-2007.github.io/ScreenOff/">
+<meta property="og:image" content="https://dubeyagastya-2007.github.io/ScreenOff/social-preview.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="ScreenOff — Laptop Screen Off During Steam Remote Play">
+<meta name="twitter:description" content="Turn a Windows laptop screen fully off while Steam Remote Play keeps streaming—no HDMI dummy plug needed.">
+<meta name="twitter:image" content="https://dubeyagastya-2007.github.io/ScreenOff/social-preview.png">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  "name": "ScreenOff",
+  "operatingSystem": "Windows 10, Windows 11",
+  "applicationCategory": "UtilitiesApplication",
+  "softwareVersion": "1.0.0",
+  "description": "Turns a Windows laptop screen fully off using a SudoVDA virtual monitor while Steam Remote Play keeps streaming.",
+  "url": "https://dubeyagastya-2007.github.io/ScreenOff/",
+  "downloadUrl": "https://github.com/DubeyAgAstyA-2007/ScreenOff/releases/latest",
+  "license": "https://polyformproject.org/licenses/noncommercial/1.0.0",
+  "offers": {
+    "@type": "Offer",
+    "price": "0",
+    "priceCurrency": "USD"
+  }
+}
+</script>
 <style>
   :root { color-scheme: dark; --back:#18191e; --panel:#22242b; --line:#32353f; --ink:#f3f3f5; --muted:#a8acb8; --accent:#ffd65a }
   * { box-sizing: border-box }
@@ -25,9 +55,10 @@
 <body>
 <main>
   <h1>Screen off. Game still streaming.</h1>
-  <p class="lead">ScreenOff switches Windows to a virtual monitor, so your laptop panel is completely dark while Steam Remote Play carries on.</p>
-  <p><a class="button" href="https://github.com/DubeyAgAstyA-2007/ScreenOff/releases/latest">Download</a>
-     <a href="https://github.com/DubeyAgAstyA-2007/ScreenOff">Source code</a></p>
+  <p class="lead">ScreenOff switches Windows to a virtual monitor, so your laptop panel is completely dark while Steam Remote Play carries on—no HDMI dummy plug needed.</p>
+  <p><a class="button" href="https://github.com/DubeyAgAstyA-2007/ScreenOff/releases/latest">Download v1.0.0</a>
+     <a href="https://github.com/DubeyAgAstyA-2007/ScreenOff">Source code</a> ·
+     <a href="https://github.com/DubeyAgAstyA-2007/ScreenOff/wiki">Documentation</a></p>
   <div class="shots">
     <img src="home.png" width="974" height="1106" alt="ScreenOff home page: screen status, shortcuts and streamed screen resolution">
     <img src="automation.png" width="974" height="1106" alt="ScreenOff automation: turn off when a game opens or Remote Play starts">
@@ -35,13 +66,13 @@
   </div>
   <section>
     <h2>How to use it</h2>
-    <p><kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>B</kbd> once turns the screen off. Press it twice quickly to turn it back on. You can pick your own shortcut, or use a controller combo.</p>
+    <p><kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>B</kbd> once turns the screen off. Press it twice quickly to turn it back on. You can pick your own shortcut, or use a 2–4 button controller combo.</p>
   </section>
   <section>
     <h2>What it does</h2>
     <ul>
       <li>Turns the panel truly off, and switches it off again if anything wakes it.</li>
-      <li>Lets you choose the streaming resolution and refresh rate.</li>
+      <li>Lets you choose the streaming resolution, refresh rate, and scale.</li>
       <li>Can turn the screen off by itself when a game opens or Remote Play starts.</li>
       <li>Always returns to the laptop screen after a restart or shutdown.</li>
       <li>Installs the tested <a href="https://github.com/SudoMaker/SudoVDA">SudoVDA</a> 1.10.9.289 driver by SudoMaker, or one you browse to.</li>
