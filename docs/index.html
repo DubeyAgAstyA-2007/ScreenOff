@@ -73,26 +73,27 @@
     <h2>Shortcuts &amp; Steam Big Picture</h2>
     <ul>
       <li><strong>Keyboard shortcuts:</strong> Customize any <kbd>Ctrl</kbd>/<kbd>Alt</kbd> or function-key shortcut, with automatic conflict checking against Windows and desktop shortcuts.</li>
-      <li><strong>Controller combos (2–4 buttons):</strong> Works with Xbox, PlayStation, Switch, and generic controllers (including triggers, D-pad, and stick pushes) via a live button-recording visualizer. Hold all but the last button and tap the last one once (off) or twice (on).</li>
+      <li><strong>Controller combos (2–4 buttons):</strong> Works with Xbox, PlayStation, Switch, and generic controllers connected directly to the PC (does not work through Steam Link), including triggers, D-pad, and stick pushes, via a live button-recording visualizer. Hold all but the last button and tap the last one once (off) or twice (on).</li>
       <li><strong>Mouse &amp; tray control:</strong> Toggle the screen from the system tray menu or main window, or use Steam's Desktop Layout controller-to-mouse/chord mapping.</li>
-      <li><strong>Steam Big Picture toggle tile:</strong> Add <strong>ScreenOff</strong> and the one-click <strong>ScreenOff Toggle</strong> tile to your Steam library (with auto-generated cover/hero artwork) so you can switch the screen off or on right from Big Picture mode during Remote Play.</li>
+      <li><strong>Steam Big Picture toggle tile:</strong> Add <strong>ScreenOff</strong> and the one-click <strong>ScreenOff Toggle</strong> tile to your Steam library (guided by step-by-step screenshots in the app and a first-launch guide after each new install, with auto-generated cover/hero artwork). Press Play on <strong>ScreenOff Toggle</strong> to switch the screen; the tile goes right back to Play so pressing it again switches back.</li>
     </ul>
   </section>
   <section>
     <h2>Automation</h2>
     <ul>
       <li><strong>App &amp; game launch trigger:</strong> Pick `.exe` games or apps in a multi-select list (individually enable/disable or remove) to automatically turn the screen off when they open.</li>
-      <li><strong>Optional 10 s countdown warning:</strong> Non-focus-stealing toast before turning off (on shortcut or app launch) with <strong>Cancel</strong>, <strong>Turn off now</strong>, or press the shortcut again to cancel.</li>
+      <li><strong>Optional countdown warning (1 to 60 s):</strong> Non-focus-stealing toast before turning off (on shortcut, app launch or timer) with <strong>Cancel</strong>, <strong>Turn off now</strong>, or press the shortcut again to cancel.</li>
       <li><strong>Steam Remote Play triggers (Experimental):</strong> Watches Steam's log to turn the laptop screen off when a Remote Play session starts and back on when it stops.</li>
+      <li><strong>Timers:</strong> Turn the screen off after a set time (once with <strong>Start</strong>, or <strong>Repeat</strong> with a 30-second minimum that stops when you wake the screen yourself) and turn it back on after a set time. Pick hours, minutes, and seconds using the keyboard, arrows, or press and hold; timer switches turn off again after a restart while keeping your times, and <strong>Details</strong> drop-downs explain them.</li>
     </ul>
   </section>
   <section>
     <h2>Display &amp; safety</h2>
     <ul>
-      <li>Turns the panel truly off using <a href="https://github.com/SudoMaker/SudoVDA">SudoVDA</a> 1.10.9.289 (with 1-click install, browse, reset, and uninstall) and sets backlight brightness to 0, re-applying every second if anything wakes it.</li>
+      <li>Turns the panel truly off using <a href="https://github.com/SudoMaker/SudoVDA">SudoVDA</a> 1.10.9.289 (with 1-click install, browse, reset, and uninstall) and sets backlight brightness to 0, re-applying every second if anything wakes it. <strong>Quick off</strong> (on by default) turns the screen black at once before switching it off, and switching off and on is faster.</li>
       <li>Multi-monitor map to pick which screens turn off and which stay on, plus custom streamed resolution, refresh rate, and DPI scale.</li>
-      <li>Always returns to the laptop screen after a restart, shutdown, or sign-in, with optional crash protection.</li>
-      <li>System, Night, and Day themes with pure-black OLED mode and 5 accent colors.</li>
+      <li>Always returns to the laptop screen after a restart, shutdown, or sign-in, with optional crash protection. Opens centered the first time, then remembers window position, size, maximized state, and whether the side menu is folded.</li>
+      <li>System, Night, and Day themes with pure-black OLED mode, 5 accent colors, and options to hide all <strong>Details</strong> drop-downs and hide yellow warning notes (errors still show). All appearance settings apply immediately.</li>
     </ul>
   </section>
   <footer>Windows 10/11, 64-bit. <a href="https://github.com/DubeyAgAstyA-2007/ScreenOff/blob/main/LICENSE">PolyForm Noncommercial 1.0.0</a>. Virtual display driver: <a href="https://github.com/SudoMaker/SudoVDA">SudoVDA</a> by SudoMaker. Not affiliated with Valve or SudoMaker.</footer>

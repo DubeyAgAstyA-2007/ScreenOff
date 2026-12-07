@@ -3,6 +3,10 @@ description: Your controller or combo is not detected, or triggers at the wrong 
 title: "[Controller]: "
 labels: ["controller", "needs-triage"]
 body:
+  - type: markdown
+    attributes:
+      value: |
+        Note: The controller shortcut works only when the controller is connected directly to the PC. It does not work with a controller used through Steam Link.
   - type: textarea
     id: what-happened
     attributes:
@@ -25,7 +29,7 @@ body:
         - USB cable
         - Bluetooth
         - Wireless adapter or dongle
-        - Plugged into the device you stream to (Steam Remote Play)
+        - Plugged into the device you stream to (Steam Link — not supported for controller combos)
     validations:
       required: true
   - type: input

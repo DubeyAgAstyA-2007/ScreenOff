@@ -319,12 +319,12 @@ class Countdown : Form
     readonly Timer timer = new Timer { Interval = 1000 };
     readonly Label line = new Label();
     readonly Action done, cancelled;
-    int left = 10;
+    int left;
     bool finished;
 
-    public Countdown(string title, Action done, Action cancelled)
+    public Countdown(string title, int seconds, Action done, Action cancelled)
     {
-        this.done = done; this.cancelled = cancelled;
+        this.done = done; this.cancelled = cancelled; left = seconds;
         float scale; using (var g = CreateGraphics()) scale = g.DpiX / 96f;
         Func<float, int> S = v => (int)Math.Round(v * scale);
         FormBorderStyle = FormBorderStyle.None;
@@ -400,9 +400,9 @@ class GuideDialog : Form
             ForeColor = Theme.Muted, Font = new Font("Segoe UI", 9.5f) };
         var steps = new Label { Font = new Font("Segoe UI", 9.5f), Text =
             "1.  Open Settings and go to \"Add to Steam library\".\n"
-            + "2.  Click Add next to ScreenOff. Steam opens \"Add a Non-Steam Game\".\n"
-            + "3.  Click Browse..., press Ctrl+V in the file name box, then click Open.\n"
-            + "4.  Make sure ScreenOff is ticked and click Add Selected Programs.\n\n"
+            + "2.  Click Add next to ScreenOff. Your Steam library opens.\n"
+            + "3.  In Steam: Add a Game (bottom left) > Add a Non-Steam Game > Browse...\n"
+            + "4.  Press Ctrl+V, click Open, then Add Selected Programs.\n\n"
             + "Optional: add the Screen off/on tile the same way. It switches the screen without opening a window." };
         int y = S(18), w = S(416);
         foreach (var l in new[] { title, intro, steps })

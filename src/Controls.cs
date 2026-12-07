@@ -249,11 +249,11 @@ class TickBox : CheckBox
 // Accent colour choice. A RadioButton underneath, so arrow keys and screen readers work.
 class Swatch : RadioButton
 {
-    readonly Color color;
+    readonly int rgb;
 
-    public Swatch(Color color, string name)
+    public Swatch(int rgb, string name)
     {
-        this.color = color;
+        this.rgb = rgb;
         AccessibleName = name;
         SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer, true);
         Cursor = Cursors.Hand;
@@ -265,7 +265,7 @@ class Swatch : RadioButton
         g.SmoothingMode = SmoothingMode.AntiAlias;
         g.Clear(Theme.Panel);
         float pad = Width * 0.18f;
-        using (var b = new SolidBrush(color)) g.FillEllipse(b, pad, pad, Width - pad * 2 - 1, Height - pad * 2 - 1);
+        using (var b = new SolidBrush(Theme.Shade(rgb))) g.FillEllipse(b, pad, pad, Width - pad * 2 - 1, Height - pad * 2 - 1);
         if (Checked || (Focused && ShowFocusCues))
             using (var pen = new Pen(Theme.Ink, 2f)) g.DrawEllipse(pen, 2, 2, Width - 5, Height - 5);
     }
@@ -284,14 +284,46 @@ class DarkCombo : ComboBox
         Cursor = Cursors.Hand;
     }
 
+    [StructLayout(LayoutKind.Sequential)]
+    struct PAINTSTRUCT
+    {
+        public IntPtr hdc;
+        public int fErase, rcLeft, rcTop, rcRight, rcBottom, fRestore, fIncUpdate;
+        public int r0, r1, r2, r3, r4, r5, r6, r7;
+    }
+
     [DllImport("user32.dll")] static extern IntPtr SendMessage(IntPtr hwnd, int msg, IntPtr w, IntPtr l);
+    [DllImport("user32.dll")] static extern IntPtr BeginPaint(IntPtr hwnd, out PAINTSTRUCT ps);
+    [DllImport("user32.dll")] static extern bool EndPaint(IntPtr hwnd, ref PAINTSTRUCT ps);
 
     // Selection changes repaint parts of the box without WM_PAINT; redraw the theme over them.
     protected override void OnSelectedIndexChanged(EventArgs e) { base.OnSelectedIndexChanged(e); Invalidate(); }
     protected override void OnGotFocus(EventArgs e) { base.OnGotFocus(e); Invalidate(); }
     protected override void OnLostFocus(EventArgs e) { base.OnLostFocus(e); Invalidate(); }
+    protected override void OnDropDown(EventArgs e) { base.OnDropDown(e); Invalidate(); }
+    protected override void OnDropDownClosed(EventArgs e) { base.OnDropDownClosed(e); Invalidate(); }
 
-    // Repaint the closed box: theme border and a chevron instead of the classic white arrow button.
+    void PaintBox(IntPtr hdc)
+    {
+        if (hdc == IntPtr.Zero) return;
+        using (var g = Graphics.FromHdc(hdc))
+        {
+            using (var b = new SolidBrush(Theme.Back)) g.FillRectangle(b, 0, 0, Width, Height);
+            using (var pen = new Pen(Focused ? Theme.Ink : Theme.Line)) g.DrawRectangle(pen, 0, 0, Width - 1, Height - 1);
+            int arrow = SystemInformation.VerticalScrollBarWidth + 4;
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            float cx = Width - arrow / 2f - 2, cy = Height / 2f, k = Height * 0.12f;
+            using (var pen = new Pen(Theme.Muted, 1.6f)) g.DrawLines(pen, new[] { new PointF(cx - k, cy - k / 2), new PointF(cx, cy + k / 2), new PointF(cx + k, cy - k / 2) });
+            if (SelectedIndex >= 0 && SelectedIndex < Items.Count)
+            {
+                var r = new Rectangle(6, 1, Math.Max(0, Width - arrow - 7), Math.Max(0, Height - 2));
+                TextRenderer.DrawText(g, Items[SelectedIndex].ToString(), Font, r, Enabled ? Theme.Ink : Theme.Muted,
+                    TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
+            }
+        }
+    }
+
+    // Paint inside BeginPaint so WS_EX_COMPOSITED includes the custom box and chevron.
     protected override void WndProc(ref Message m)
     {
         if (m.Msg == 0x020A && !DroppedDown) // WM_MOUSEWHEEL on a closed box: scroll the page, never change the choice
@@ -300,17 +332,18 @@ class DarkCombo : ComboBox
                 if (p is ScrollableControl && ((ScrollableControl)p).AutoScroll) { SendMessage(p.Handle, m.Msg, m.WParam, m.LParam); break; }
             return;
         }
-        base.WndProc(ref m);
-        if (m.Msg != 0x000F) return; // WM_PAINT
-        using (var g = Graphics.FromHwnd(Handle))
+        if (m.Msg == 0x0014) { m.Result = new IntPtr(1); return; } // WM_ERASEBKGND
+        if (m.Msg == 0x000F) // WM_PAINT
         {
-            int arrow = SystemInformation.VerticalScrollBarWidth + 4;
-            using (var b = new SolidBrush(Theme.Back)) g.FillRectangle(b, Width - arrow - 1, 1, arrow, Height - 2);
-            using (var pen = new Pen(Focused ? Theme.Ink : Theme.Line)) g.DrawRectangle(pen, 0, 0, Width - 1, Height - 1);
-            g.SmoothingMode = SmoothingMode.AntiAlias;
-            float cx = Width - arrow / 2f - 2, cy = Height / 2f, k = Height * 0.12f;
-            using (var pen = new Pen(Theme.Muted, 1.6f)) g.DrawLines(pen, new[] { new PointF(cx - k, cy - k / 2), new PointF(cx, cy + k / 2), new PointF(cx + k, cy - k / 2) });
+            if (m.WParam != IntPtr.Zero) { PaintBox(m.WParam); return; }
+            PAINTSTRUCT ps;
+            IntPtr hdc = BeginPaint(Handle, out ps);
+            try { PaintBox(hdc); }
+            finally { EndPaint(Handle, ref ps); }
+            return;
         }
+        if (m.Msg == 0x0318) { PaintBox(m.WParam); return; } // WM_PRINTCLIENT
+        base.WndProc(ref m);
     }
 
     protected override void OnDrawItem(DrawItemEventArgs e)
@@ -472,4 +505,231 @@ class StateArt : Control
             using (var b = new SolidBrush(Theme.Night)) g.FillEllipse(b, cx + d * 0.32f, cy - d * 0.12f, d * 0.9f, d * 0.9f);
         }
     }
+}
+
+// Numbered steps, each followed by its picture (<name><n>.png built into the exe) when there is one.
+class StepList : Control
+{
+    readonly string[] steps;
+    readonly Image[] pictures;
+    readonly float scale;
+
+    public StepList(string[] steps, string name, float scale)
+    {
+        this.steps = steps;
+        this.scale = scale;
+        pictures = new Image[steps.Length];
+        for (int i = 0; i < steps.Length; i++)
+        {
+            var stream = System.Reflection.Assembly.GetExecutingAssembly().GetManifestResourceStream(name + (i + 1) + ".png");
+            if (stream != null) pictures[i] = Image.FromStream(stream); // the stream stays open as long as the image
+        }
+        DoubleBuffered = true;
+        ResizeRedraw = true;
+        AccessibleName = string.Join("\n", steps);
+    }
+
+    public override Size GetPreferredSize(Size proposed) { return new Size(proposed.Width, Draw(null, proposed.Width)); }
+
+    protected override void OnPaint(PaintEventArgs e) { Draw(e.Graphics, Width); }
+
+    // Measures (g == null) and paints with the same code, so the height always matches what is drawn.
+    int Draw(Graphics g, int width)
+    {
+        int y = 0, gap = (int)(8 * scale);
+        for (int i = 0; i < steps.Length; i++)
+        {
+            var flags = TextFormatFlags.WordBreak | TextFormatFlags.NoPrefix;
+            var size = TextRenderer.MeasureText(steps[i], Font, new Size(width, int.MaxValue), flags);
+            if (g != null) TextRenderer.DrawText(g, steps[i], Font, new Rectangle(0, y, width, size.Height), ForeColor, flags);
+            y += size.Height + gap;
+            var p = pictures[i];
+            if (p == null) continue;
+            int w = Math.Min(width, p.Width), h = p.Height * w / p.Width;
+            if (g != null)
+            {
+                g.InterpolationMode = InterpolationMode.HighQualityBicubic;
+                g.DrawImage(p, new Rectangle(0, y, w, h));
+            }
+            y += h + gap;
+        }
+        return y;
+    }
+}
+
+// Hours : minutes : seconds, each with an arrow above and below it, like a clock picker.
+// Type digits, use the arrow keys (Left/Right pick the box), turn the mouse wheel, or click an arrow; holding it keeps counting.
+class TimePicker : Control
+{
+    public event EventHandler ValueChanged;
+    public int Min = 1, Max = 99 * 3600 + 59 * 60 + 59;
+    readonly int[] units; // seconds per box, biggest first
+    readonly string[] names;
+    readonly float scale;
+    readonly Timer hold = new Timer();
+    int value, box, typed, holdBox, holdStep;
+
+    public TimePicker(bool hours, bool minutes, float scale)
+    {
+        this.scale = scale;
+        var u = new List<int>(); var n = new List<string>();
+        if (hours) { u.Add(3600); n.Add("hr"); }
+        if (minutes) { u.Add(60); n.Add("min"); }
+        u.Add(1); n.Add("sec");
+        units = u.ToArray(); names = n.ToArray();
+        box = units.Length - 1;
+        SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer |
+                 ControlStyles.Selectable | ControlStyles.ResizeRedraw, true);
+        TabStop = true;
+        AccessibleRole = AccessibleRole.SpinButton;
+        hold.Tick += delegate { hold.Interval = 60; Step(holdBox, holdStep); };
+    }
+
+    // Natural size: 56 px per box, 16 px per colon, arrows and labels above and below.
+    public static Size Natural(int boxes, float scale)
+    {
+        return new Size((int)Math.Round((boxes * 56 + (boxes - 1) * 16) * scale), (int)Math.Round(104 * scale));
+    }
+
+    public int Value
+    {
+        get { return value; }
+        set
+        {
+            int v = Math.Max(Min, Math.Min(Max, value));
+            if (v == this.value) return;
+            this.value = v;
+            Text = Spoken();
+            AccessibilityNotifyClients(AccessibleEvents.ValueChange, -1);
+            Invalidate();
+            if (ValueChanged != null) ValueChanged(this, EventArgs.Empty);
+        }
+    }
+
+    string Spoken()
+    {
+        var parts = new List<string>();
+        for (int i = 0; i < units.Length; i++) parts.Add(Part(i) + " " + names[i]);
+        return string.Join(" ", parts.ToArray());
+    }
+
+    // The number in one box; the biggest box also holds what doesn't fit below it.
+    int Part(int i) { return i == 0 ? value / units[0] : value % units[i - 1] / units[i]; }
+
+    void SetPart(int i, int part)
+    {
+        if (i > 0) part = Math.Min(part, units[i - 1] / units[i] - 1); // 59 at most below the biggest box
+        Value = value + (part - Part(i)) * units[i];
+    }
+
+    void Step(int i, int step) { typed = 0; Value = value + step * units[i]; }
+
+    float S(float v) { return v * scale; }
+    RectangleF Column(int i) { return new RectangleF(S(i * 72), 0, S(56), Height); }
+    RectangleF Up(int i) { var c = Column(i); return new RectangleF(c.X, 0, c.Width, S(22)); }
+    RectangleF Box(int i) { var c = Column(i); return new RectangleF(c.X, S(22), c.Width, S(44)); }
+    RectangleF Down(int i) { var c = Column(i); return new RectangleF(c.X, S(66), c.Width, S(22)); }
+
+    protected override void OnPaint(PaintEventArgs e)
+    {
+        var g = e.Graphics;
+        g.Clear(Theme.Panel);
+        g.SmoothingMode = SmoothingMode.AntiAlias;
+        g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.ClearTypeGridFit;
+        using (var big = new Font("Segoe UI Semibold", 17f))
+        using (var small = new Font("Segoe UI", 8.5f))
+        using (var center = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center })
+        using (var ink = new SolidBrush(Theme.Ink))
+        using (var muted = new SolidBrush(Theme.Muted))
+        using (var arrow = new Pen(Theme.Muted, S(1.6f)))
+        {
+            for (int i = 0; i < units.Length; i++)
+            {
+                var b = Box(i);
+                bool picked = Focused && i == box;
+                using (var path = Theme.Round(RectangleF.Inflate(b, -0.5f, -0.5f), S(6)))
+                using (var fill = new SolidBrush(Theme.Back))
+                using (var edge = new Pen(Theme.Line))
+                { g.FillPath(fill, path); g.DrawPath(edge, path); }
+                if (picked) using (var line = new Pen(Theme.Accent, S(2.5f))) g.DrawLine(line, b.X + S(6), b.Bottom - S(1.5f), b.Right - S(6), b.Bottom - S(1.5f));
+                g.DrawString(Part(i).ToString("00"), big, picked ? ink : (Brush)(Focused ? muted : ink), b, center);
+                Chevron(g, arrow, Up(i), true);
+                Chevron(g, arrow, Down(i), false);
+                g.DrawString(names[i], small, muted, new RectangleF(b.X, S(86), b.Width, S(18)), center);
+                if (i > 0) g.DrawString(":", big, muted, new RectangleF(b.X - S(16), b.Y, S(16), b.Height - S(4)), center);
+            }
+        }
+    }
+
+    void Chevron(Graphics g, Pen pen, RectangleF r, bool up)
+    {
+        float cx = r.X + r.Width / 2, cy = r.Y + r.Height / 2, w = S(6), h = S(3.5f) * (up ? 1 : -1);
+        g.DrawLines(pen, new[] { new PointF(cx - w, cy + h), new PointF(cx, cy - h), new PointF(cx + w, cy + h) });
+    }
+
+    protected override bool IsInputKey(Keys key)
+    {
+        var k = key & Keys.KeyCode;
+        return k == Keys.Up || k == Keys.Down || k == Keys.Left || k == Keys.Right || base.IsInputKey(key);
+    }
+
+    protected override void OnKeyDown(KeyEventArgs e)
+    {
+        if (e.KeyCode == Keys.Up) Step(box, 1);
+        else if (e.KeyCode == Keys.Down) Step(box, -1);
+        else if (e.KeyCode == Keys.Left && box > 0) { box--; typed = 0; Invalidate(); }
+        else if (e.KeyCode == Keys.Right && box < units.Length - 1) { box++; typed = 0; Invalidate(); }
+        else if (e.KeyCode == Keys.Back) { SetPart(box, Part(box) / 10); typed = 0; }
+        else { base.OnKeyDown(e); return; }
+        e.Handled = true;
+    }
+
+    // Digits fill the picked box; after two digits the next box is picked.
+    protected override void OnKeyPress(KeyPressEventArgs e)
+    {
+        if (e.KeyChar < '0' || e.KeyChar > '9') return;
+        int d = e.KeyChar - '0';
+        SetPart(box, typed == 0 ? d : Part(box) % 10 * 10 + d);
+        if (++typed == 2) { typed = 0; if (box < units.Length - 1) box++; }
+        Invalidate();
+        e.Handled = true;
+    }
+
+    protected override void OnMouseDown(MouseEventArgs e)
+    {
+        base.OnMouseDown(e);
+        Focus();
+        for (int i = 0; i < units.Length; i++)
+        {
+            int step = Up(i).Contains(e.Location) ? 1 : Down(i).Contains(e.Location) ? -1 : 0;
+            if (Column(i).Contains(e.Location)) { box = i; typed = 0; Invalidate(); }
+            if (step == 0) continue;
+            holdBox = i; holdStep = step;
+            Step(i, step);
+            hold.Interval = 400; // a pause first, so one click is one step
+            hold.Start();
+        }
+    }
+
+    protected override void OnMouseUp(MouseEventArgs e) { hold.Stop(); base.OnMouseUp(e); }
+    protected override void OnMouseLeave(EventArgs e) { hold.Stop(); base.OnMouseLeave(e); }
+    protected override void OnLostFocus(EventArgs e) { hold.Stop(); typed = 0; Invalidate(); base.OnLostFocus(e); }
+    protected override void OnGotFocus(EventArgs e) { Invalidate(); base.OnGotFocus(e); }
+
+    protected override void OnMouseWheel(MouseEventArgs e)
+    {
+        for (int i = 0; i < units.Length; i++)
+            if (Column(i).Contains(e.Location)) { Step(i, e.Delta > 0 ? 1 : -1); return; }
+        base.OnMouseWheel(e);
+    }
+
+    protected override AccessibleObject CreateAccessibilityInstance() { return new Spoken_(this); }
+
+    class Spoken_ : ControlAccessibleObject
+    {
+        public Spoken_(TimePicker owner) : base(owner) { }
+        public override string Value { get { return Owner.Text; } }
+    }
+
+    protected override void Dispose(bool disposing) { if (disposing) hold.Dispose(); base.Dispose(disposing); }
 }

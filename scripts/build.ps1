@@ -2,7 +2,8 @@
 $root = Split-Path -Parent $PSScriptRoot
 $csc = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
 if (-not (Test-Path "$root\assets\icon.ico")) { & "$PSScriptRoot\make-icon.ps1" }
-& $csc /nologo /target:winexe /out:"$root\ScreenOff.exe" /win32icon:"$root\assets\icon.ico" `
+$pictures = Get-ChildItem "$root\assets\steam*.png" | ForEach-Object { "/resource:$($_.FullName),$($_.Name)" }
+& $csc $pictures /nologo /target:winexe /out:"$root\ScreenOff.exe" /win32icon:"$root\assets\icon.ico" `
     /reference:System.Windows.Forms.dll /reference:System.Drawing.dll /reference:System.Management.dll `
     /reference:System.IO.Compression.dll /reference:System.IO.Compression.FileSystem.dll `
     "$root\src\*.cs"

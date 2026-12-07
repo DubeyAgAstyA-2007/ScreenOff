@@ -23,7 +23,8 @@ no pointer, no backlight.
 | Stays off | Every second, if Win+P, the lid, sleep or a driver reset turns the panel back on, ScreenOff switches it off again. |
 | Off and on from anywhere | Keyboard shortcut, a 2 to 4 button controller combo, a Steam library tile, or the tray icon. |
 | Automatic triggers | Optionally turns off when Remote Play starts or a chosen game opens, and back on when Remote Play stops. |
-| Safe by default | Shutdown, restart and sign-in always return to the laptop screen. An optional 10 second warning lets you cancel. |
+| Timers | On the Automation page: turn the screen off after a set time (once, or every time it is on) and back on after a set time. |
+| Safe by default | Shutdown, restart and sign-in always return to the laptop screen. An optional warning (1 to 60 seconds) lets you cancel. |
 | No dependencies | One small executable built with the C# compiler that ships with Windows. |
 
 ## Architecture
@@ -33,13 +34,13 @@ no pointer, no backlight.
 │       Triggers       │
 │  keyboard shortcut   │
 │  controller combo    │      ┌─────────────────┐  create/remove  ┌──────────────────────┐
-│  Steam library tile  │─────▶│    ScreenOff    │────────────────▶│  SudoVDA virtual     │
+│  Steam library tile  │─────>│    ScreenOff    │────────────────>│  SudoVDA virtual     │
 │  Remote Play start   │      │  (tray app)     │                 │  display driver      │
 │  app or game opens   │      └─────────────────┘                 └──────────────────────┘
 └──────────────────────┘               │                                    │
                                        │ display topology,                  │ virtual monitor
-                                       │ backlight 0                        ▼
-                                       ▼                          ┌──────────────────────┐
+                                       │ backlight 0                        v
+                                       v                          ┌──────────────────────┐
                              ┌─────────────────┐                  │  Game runs here,     │
                              │  Laptop panel   │                  │  Steam streams it    │
                              │  switched off   │                  └──────────────────────┘
@@ -58,7 +59,7 @@ no pointer, no backlight.
 
 ## Screenshots
 
-<img src="docs/home.png" width="280" alt="ScreenOff Home page: screen status, shortcuts and the streamed screen resolution"> <img src="docs/automation.png" width="280" alt="ScreenOff Automation page: turn off when a game opens or Remote Play starts"> <img src="docs/settings.png" width="280" alt="ScreenOff Settings page: keyboard and controller shortcuts and behavior switches">
+<img src="docs/home.png" width="250" alt="ScreenOff Home page: screen status, shortcuts and the streamed screen resolution"> <img src="docs/automation.png" width="250" alt="ScreenOff Automation page: turn off when a game opens or Remote Play starts"> <img src="docs/settings.png" width="250" alt="ScreenOff Settings page: keyboard and controller shortcuts and behavior switches">
 
 ## Quick Install
 
@@ -99,7 +100,7 @@ this repository's Releases page.
 3. Press **Ctrl+Alt+B** once: the laptop screen turns off and the game keeps streaming.
 4. Press **Ctrl+Alt+B** twice quickly: the laptop screen comes back. A single stray press does nothing.
 
-Closing the window keeps ScreenOff running in the tray.
+Closing the window asks whether to minimize to the tray or exit.
 
 ## Usage
 
@@ -109,27 +110,31 @@ Closing the window keeps ScreenOff running in the tray.
 |---|---|---|
 | Keyboard (default **Ctrl+Alt+B**, changeable) | Press once | Press twice quickly |
 | Controller (default **View + Menu**, changeable) | Hold all but the last button, tap the last one once | Same, tap the last one twice |
-| Steam library tile "ScreenOff Toggle" | Play | Play again |
+| Steam library tile "ScreenOff Toggle" | Play (the tile goes back to Play right away) | Play again |
 
-The controller combo can use 2 to 4 buttons, including LT, RT, the D-pad and stick pushes. Xbox-style pads and
-the virtual pads Steam creates are read through XInput; PlayStation, Switch and other controllers through
+**The controller combo does not work with a controller used through Steam Link; connect the controller directly to
+the PC.** The combo can use 2 to 4 buttons, including LT, RT, the D-pad and stick pushes. Xbox-style pads are read
+through XInput; PlayStation, Switch and other controllers through
 Windows' game controller API. Use 3 or 4 buttons if a game already uses your combo.
 
 ### Pages and settings
 
 The **Home** page shows the screen state and sets the streamed screen's resolution, refresh rate and scale
-while the laptop screen is off. **Settings** holds the rest:
+while the laptop screen is off (and lets you pick which screens turn off when 2 or more screens are connected).
+The window opens centered the first time, then remembers its position, size, maximized state and whether the side menu is folded.
+**Settings** holds the rest:
 
 | Section | Options |
 |---|---|
 | Keyboard, Controller | Record a new shortcut. |
-| Behavior | Start with Windows; keep the screen off if ScreenOff crashes; keep running in the tray; warn 10 s before turning off. |
-| Appearance | Theme and accent color. |
+| Behavior | Start with Windows; keep the screen off if ScreenOff crashes; keep running in the tray; warn before turning off, with the warning time (1 to 60 s); **Quick off** (on by default: screen goes black at once, then turns off). |
+| Appearance | Theme (System, Night, Day), pure black background (OLED) for dark theme, accent color, hide all **Details** drop-downs, and hide yellow warning notes (errors still show). All appearance settings apply immediately. |
 | Virtual display driver | Install, browse to a driver, uninstall or reset. |
-| Add to Steam library | Adds ScreenOff and the off/on tile to Steam, which is easier to reach in Big Picture mode. |
+| Add to Steam library | Helps you add ScreenOff and the off/on tile to Steam, with step-by-step screenshots inside the app and a first-launch guide after each new install. |
 
 The **Automation** page turns the screen off when Remote Play starts or a listed app or game opens, and back on
-when Remote Play stops. The Remote Play triggers read Steam's log and are experimental.
+when Remote Play stops. The Remote Play triggers read Steam's log and are experimental. Its **Timers** turn the screen off after a set
+`hr:min:sec` (once with **Start**, or **Repeat** with a 30-second minimum that stops when you turn the screen on yourself) and back on after a set time. Timer switches reset to off after a restart while keeping your times, and **Details** drop-downs explain them.
 
 ### Getting the screen back by hand
 
@@ -159,13 +164,12 @@ Nothing to install: the build uses the C# compiler included with Windows (.NET F
 
 ```powershell
 .\scripts\build.ps1      # builds ScreenOff.exe
-.\scripts\test.ps1       # self-checks; the driver checks use drivers\SudoVDA-1.10.9.289.zip
 .\scripts\package.ps1 -Wix "<WiX 3.14 bin folder>" -Version 1.0.0   # dist\ScreenOff-1.0.0.msi and portable zip
 ```
 
 ```text
 src/          C# source of the app
-scripts/      Build, test, packaging, icon generator and crash protection scripts
+scripts/      Build, packaging, icon generator and crash protection scripts
 installer/    WiX setup definition, artwork script, winget manifests and release steps
 assets/       App icon
 drivers/      SudoVDA 1.10.9.289 driver package

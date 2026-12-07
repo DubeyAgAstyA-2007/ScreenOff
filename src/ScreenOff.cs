@@ -45,7 +45,14 @@ static class Program
             else
             {
                 var main = Path.Combine(Path.GetDirectoryName(Application.ExecutablePath), "ScreenOff.exe");
-                if (File.Exists(main)) System.Diagnostics.Process.Start(main, "/off");
+                // Steam shows the tile as Running while anything it started is alive, so Explorer starts ScreenOff.
+                // Explorer passes no arguments: this event, held until ScreenOff is up, means "start with the screen off".
+                if (File.Exists(main))
+                    using (new EventWaitHandle(false, EventResetMode.ManualReset, App.StartOffEvent))
+                    {
+                        System.Diagnostics.Process.Start("explorer.exe", "\"" + main + "\"");
+                        for (int i = 0; i < 150 && !EventWaitHandle.TryOpenExisting(App.ToggleEvent, out running); i++) Thread.Sleep(100);
+                    }
             }
             return;
         }
@@ -58,7 +65,8 @@ static class Program
             Native.SetProcessDPIAware();
             Settings.Load();
             Application.EnableVisualStyles();
-            Application.Run(new App(Array.IndexOf(args, "/boot") >= 0, show, Array.IndexOf(args, "/off") >= 0));
+            EventWaitHandle startOff;
+            Application.Run(new App(Array.IndexOf(args, "/boot") >= 0, show, EventWaitHandle.TryOpenExisting(App.StartOffEvent, out startOff)));
         }
     }
 }
@@ -77,7 +85,10 @@ class App : ApplicationContext
     readonly System.Windows.Forms.Timer guardTimer = new System.Windows.Forms.Timer();
     readonly System.Windows.Forms.Timer triggerTimer = new System.Windows.Forms.Timer(), padTimer = new System.Windows.Forms.Timer();
     bool padWasDown;
-    Countdown countdown; // the 10 s warning after a listed app starts
+    Countdown countdown; // the warning before the screen turns off
+    // Home timers: when the screen turns off or on by itself. MinValue = not running.
+    public DateTime OffAt = DateTime.MinValue, OnAt = DateTime.MinValue;
+    static readonly object brightnessLock = new object(); // brightness runs in the background (WMI is slow), one change at a time
     public Action<long> PadCapture; // set while Settings records a new combo: gets the held buttons instead
     bool isOff, usingVirtual, busy;
     bool laptopDark = true; // zero the laptop brightness while off; false when the laptop screen is set to stay on
@@ -85,9 +96,9 @@ class App : ApplicationContext
     public bool IsOff { get { return isOff; } }
     public static string HotkeyText { get { return Hotkey.Text(Settings.HotMods, Settings.HotKey); } }
     DateTime lastPress = DateTime.MinValue;
-    MainWindow window; // replaced by Rebuild when the theme changes
+    readonly MainWindow window;
 
-    public const string ToggleName = "ScreenOff Toggle.exe", ToggleEvent = "SteamRemotePlayScreenOffToggle";
+    public const string ToggleName = "ScreenOff Toggle.exe", ToggleEvent = "SteamRemotePlayScreenOffToggle", StartOffEvent = "SteamRemotePlayScreenOffStartOff";
     public static string ToggleExe { get { return Path.Combine(Path.GetDirectoryName(Application.ExecutablePath), ToggleName); } }
 
     // Copies this exe as the toggle program (made = true), or refreshes an existing copy after an update.
@@ -144,9 +155,9 @@ class App : ApplicationContext
         // System theme: follow Windows switching between light and dark.
         Microsoft.Win32.SystemEvents.UserPreferenceChanged += delegate
         {
-            window.BeginInvoke(new Action(delegate { if (Settings.ThemeMode == 0 && Theme.Apply()) Rebuild(); }));
+            window.BeginInvoke(new Action(delegate { if (Settings.ThemeMode == 0) window.ApplyTheme(); }));
         };
-        Microsoft.Win32.SystemEvents.SessionEnded += delegate { if (isOff) TurnOn(); };
+        Microsoft.Win32.SystemEvents.SessionEnded += delegate { TurnOnAndWait(); };
 
         // Launched at Windows sign-in: always the laptop screen, even after a power cut or fast startup.
         if (boot && VirtualDisplay.Open()) VirtualDisplay.SwitchBack();
@@ -174,27 +185,10 @@ class App : ApplicationContext
         var toggle = new EventWaitHandle(false, EventResetMode.AutoReset, ToggleEvent);
         ThreadPool.RegisterWaitForSingleObject(toggle, delegate { window.BeginInvoke(new Action(ToggleFromSteam)); }, null, -1, false);
         UpdateToggleExe(false);
+        if (isOff) ArmOnTimer(); else ArmRepeat();
         if (off) { if (!isOff) TurnOff(); return; } // started by the toggle tile: only ever turns off
         if (!boot) window.Reveal(); // stay in the tray at Windows sign-in
         else Native.Trim();
-    }
-
-    // Theme colours are read when controls are built, so a new theme means a new window in the old one's place.
-    public void Rebuild()
-    {
-        var old = window;
-        window = new MainWindow(this, old.PageIndex);
-        window.StartPosition = FormStartPosition.Manual;
-        window.Bounds = old.WindowState == FormWindowState.Normal ? old.Bounds : old.RestoreBounds;
-        window.SetState(isOff);
-        var handle = window.Handle; // the tray's "show" signal uses BeginInvoke
-        if (old.Visible)
-        {
-            window.Show();
-            if (old.WindowState == FormWindowState.Maximized) window.WindowState = FormWindowState.Maximized;
-            window.Activate();
-        }
-        old.Dispose();
     }
 
     public static bool Confirm(string text)
@@ -251,10 +245,11 @@ class App : ApplicationContext
         else if (Confirm("Turn the laptop screen back ON?")) TurnOn();
     }
 
-    // Optional 10 s warning with Cancel, so a game started just to check something doesn't blank the screen.
+    // Optional warning (1 to 60 s) with Cancel, so a game started just to check something doesn't blank the screen.
     void WarnThenOff(string title)
     {
-        countdown = new Countdown(title, delegate { countdown = null; if (!isOff && !busy && !DriverBusy) TurnOff(); }, delegate { countdown = null; });
+        countdown = new Countdown(title, Settings.WarnSecs, delegate { countdown = null; if (!isOff && !busy && !DriverBusy) TurnOff(); },
+            delegate { countdown = null; if (!isOff) ArmRepeat(); });
         countdown.Show();
     }
 
@@ -298,7 +293,34 @@ class App : ApplicationContext
         if (!isOff && stream > 0 && Settings.StreamOff) TurnOff();
         else if (!isOff && appStarted != null && Settings.AppOff && !Settings.Warn) TurnOff();
         else if (!isOff && appStarted != null && Settings.AppOff && countdown == null) WarnThenOff(appStarted + " started");
-        else if (isOff && stream < 0 && Settings.StreamOn) TurnOn();
+        else if (isOff && stream < 0 && Settings.StreamOn) TurnOn(false);
+        else if (!isOff && OffAt != DateTime.MinValue && DateTime.Now >= OffAt)
+        {
+            OffAt = DateTime.MinValue;
+            if (!Settings.Warn) TurnOff();
+            else if (countdown == null) WarnThenOff("Timer finished");
+        }
+        else if (isOff && OnAt != DateTime.MinValue && DateTime.Now >= OnAt) TurnOn(false);
+        window.ShowTimers();
+    }
+
+    // Home's off timer. Start runs it once; Repeat runs it again every time the screen comes back on.
+    public void StartOffTimer(bool start)
+    {
+        OffAt = start && !isOff ? DateTime.Now.AddSeconds(Settings.OffAfter) : DateTime.MinValue;
+        window.ShowTimers();
+    }
+
+    public void ArmRepeat()
+    {
+        if (Settings.OffRepeat && !isOff) OffAt = DateTime.Now.AddSeconds(Math.Max(Settings.RepeatMin, Settings.OffAfter));
+        window.ShowTimers();
+    }
+
+    public void ArmOnTimer()
+    {
+        OnAt = isOff && Settings.OnAfterOn ? DateTime.Now.AddSeconds(Settings.OnAfter) : DateTime.MinValue;
+        window.ShowTimers();
     }
 
     // The controller combo acts like the keyboard shortcut: once = off, twice quickly = on.
@@ -318,37 +340,47 @@ class App : ApplicationContext
         busy = true;
         try
         {
-            laptopDark = Screens.LaptopGoesDark(); // read before the switch: a dark panel reports no brightness
-            if (laptopDark) SaveAndZeroBrightness();
+            // Quick off: black at once on the screens that go dark (hidden from the stream); Windows' display switch finishes behind it.
+            if (Settings.QuickOff) { BlackoutOn(); foreach (var o in overlays) o.Update(); }
+            laptopDark = Screens.LaptopGoesDark();
+            if (laptopDark) InBackground(SaveAndZeroBrightness);
             string error;
             if (VirtualDisplay.SwitchTo(out error))
             {
                 usingVirtual = true;
+                BlackoutOff();
             }
             else
             {
                 tray.ShowBalloonTip(4000, "Screen covered in black instead", "The virtual display didn't start (" + error + "). Open ScreenOff > Settings and use Reset to fix it.", ToolTipIcon.Warning);
-                BlackoutOn();
+                if (overlays.Count == 0) BlackoutOn();
                 usingVirtual = false;
             }
             isOff = true;
+            OffAt = DateTime.MinValue;
+            ArmOnTimer();
             window.SetState(true);
             guardTimer.Start();
         }
         finally { busy = false; }
     }
 
-    public void TurnOn()
+    // manual: turned on by you (shortcut, controller, button, tray, Steam tile), which also stops Repeat.
+    // Only the on-timer and Remote Play stopping pass false.
+    public void TurnOn(bool manual = true)
     {
+        if (manual && Settings.OffRepeat) { Settings.OffRepeat = false; window.RepeatStopped(); }
         busy = true;
         try
         {
             guardTimer.Stop();
             if (usingVirtual) VirtualDisplay.SwitchBack();
             else BlackoutOff();
-            RestoreSavedBrightness();
+            InBackground(RestoreSavedBrightness);
             isOff = false;
+            OnAt = DateTime.MinValue;
             window.SetState(false);
+            ArmRepeat();
         }
         finally { busy = false; }
     }
@@ -364,7 +396,7 @@ class App : ApplicationContext
             {
                 if (VirtualDisplay.OffScreensLit() || !VirtualDisplay.VirtualAttached())
                 {
-                    if (laptopDark) Brightness.Set(0);
+                    if (laptopDark) InBackground(SaveAndZeroBrightness);
                     string error;
                     VirtualDisplay.SwitchTo(out error);
                 }
@@ -381,9 +413,25 @@ class App : ApplicationContext
     static void SaveAndZeroBrightness()
     {
         int? current = Brightness.Get();
-        if (current.HasValue && current.Value > 0 && !File.Exists(SaveFile))
-            File.WriteAllText(SaveFile, current.Value.ToString());
-        Brightness.Set(0);
+        try
+        {
+            if (current.HasValue && current.Value > 0 && !File.Exists(SaveFile))
+                File.WriteAllText(SaveFile, current.Value.ToString());
+        }
+        catch { }
+        if (File.Exists(SaveFile)) Brightness.Set(0); // never left at 0 without a value to bring back
+    }
+
+    static void InBackground(Action brightness)
+    {
+        ThreadPool.QueueUserWorkItem(delegate { lock (brightnessLock) brightness(); });
+    }
+
+    // Exit and sign-out can't wait for the background: bring brightness back before the process ends.
+    void TurnOnAndWait()
+    {
+        if (isOff) TurnOn();
+        lock (brightnessLock) RestoreSavedBrightness();
     }
 
     static void RestoreSavedBrightness()
@@ -425,7 +473,8 @@ class App : ApplicationContext
     public void ExitApp(bool ask = true)
     {
         if (ask && isOff && !Confirm("Exiting turns the laptop screen back ON. Exit anyway?")) return;
-        if (isOff) TurnOn();
+        TurnOnAndWait();
+        window.KeepPlace(); // after the screen is back on, so it is the real desktop's place
         Native.UnregisterHotKey(hotkeyWindow.Handle, 1);
         hotkeyWindow.DestroyHandle();
         tray.Visible = false;
@@ -549,7 +598,7 @@ static class VirtualDisplay
                 if (!Ioctl(IOCTL_ADD, p, new byte[12]))
                 { error = "could not create virtual display (error " + Marshal.GetLastWin32Error() + ")"; return false; }
             }
-            for (int i = 0; i < 40 && !VirtualAttached(); i++) Thread.Sleep(100);
+            for (int i = 0; i < 200 && !VirtualAttached(); i++) Thread.Sleep(20);
         }
 
         if (Screens.Saved)
@@ -597,6 +646,10 @@ static class VirtualDisplay
         dm.dmSize = (short)Marshal.SizeOf(typeof(Native.DEVMODE));
         dm.dmFields = 0x80000 | 0x100000 | 0x400000; // width, height, frequency
         dm.dmPelsWidth = w; dm.dmPelsHeight = h; dm.dmDisplayFrequency = hz;
+        var now = new Native.DEVMODE();
+        now.dmSize = dm.dmSize;
+        // Already right: a second mode change would only cost another flicker and wait.
+        if (Native.EnumDisplaySettingsW(name, -1, ref now) && now.dmPelsWidth == w && now.dmPelsHeight == h && now.dmDisplayFrequency == hz) return true;
         return Native.ChangeDisplaySettingsExW(name, ref dm, IntPtr.Zero, 1 /*CDS_UPDATEREGISTRY*/, IntPtr.Zero) == 0;
     }
 
@@ -629,6 +682,7 @@ static class VirtualDisplay
         MaxScale = top >= 0 && top < ScaleSteps.Length ? ScaleSteps[top] : 0;
         int rel = ScaleStep(Settings.Scale, min, max);
         if (rel == int.MinValue) return false;
+        if (BitConverter.ToInt32(get, 24) == rel) return true; // already this scale
         var set = Packet(-4, 24, source);
         Buffer.BlockCopy(BitConverter.GetBytes(rel), 0, set, 20, 4);
         return Native.DisplayConfigSetDeviceInfo(set) == 0;
@@ -771,8 +825,27 @@ static class Settings
     public static int Scale;     // streamed screen scale in percent, 0 = Windows default
     public static bool Oled;     // pure black in Night mode
     public static bool CloseKeeps; // the window's X hides to the tray instead of exiting
-    public static bool Warn; // 10 s countdown with Cancel before an app or game turns the screen off
-    public static bool GuideSeen; // the first-run "add to Steam" steps were shown once
+    public static bool Warn; // countdown with Cancel before the shortcut, an app or a timer turns the screen off
+    public static int WarnSecs = 10; // 1 to 60
+    public static bool QuickOff = true; // black cover the moment the screen is told to turn off
+    // Home timers, in seconds. OffRepeat: off again every time the screen has been on this long. OnAfterOn: on again after this long off.
+    public static int OffAfter = 1800, OnAfter = 3600;
+    public static bool OffRepeat, OnAfterOn; // never saved: both start off after a restart, so a loop can't come back by itself
+    public const int RepeatMin = 30; // shortest off time while Repeat is on
+    public static bool HideDetails, HideWarnings; // Appearance: no "Details" links, no yellow notes
+    public const int TimerMax = 99 * 3600 + 59 * 60 + 59;
+    // Where the window was left. Empty = never moved: open centered.
+    public static System.Drawing.Rectangle Place;
+    public static bool PlaceMax, MenuFolded;
+    // The first-run "add to Steam" steps show once per installed build: the installer deletes the value,
+    // and a new portable exe has another time stamp.
+    const string GuideKey = @"HKEY_CURRENT_USER\Software\ScreenOff";
+    static string Build { get { return File.GetLastWriteTimeUtc(Application.ExecutablePath).Ticks.ToString(); } }
+    public static bool GuideSeen
+    {
+        get { return Build.Equals(Microsoft.Win32.Registry.GetValue(GuideKey, "Guide", null)); }
+        set { if (value) Microsoft.Win32.Registry.SetValue(GuideKey, "Guide", Build); }
+    }
     // Per monitor, keyed by its Windows device path: turns off with ScreenOff (missing = default), and a custom name.
     public static readonly Dictionary<string, bool> MonOff = new Dictionary<string, bool>();
     public static readonly Dictionary<string, string> MonName = new Dictionary<string, string>();
@@ -784,6 +857,14 @@ static class Settings
             foreach (var line in File.ReadAllLines(FilePath))
             {
                 if (line.StartsWith("app=")) { TriggerApp = line.Substring(4); continue; }
+                if (line.StartsWith("window=")) // x,y,width,height: x and y are negative on a screen left of or above the main one
+                {
+                    var n = line.Substring(7).Split(',');
+                    int x, y, w, h;
+                    if (n.Length == 4 && int.TryParse(n[0], out x) && int.TryParse(n[1], out y) && int.TryParse(n[2], out w) && int.TryParse(n[3], out h) && w > 0 && h > 0)
+                        Place = new System.Drawing.Rectangle(x, y, w, h);
+                    continue;
+                }
                 if (line.StartsWith("mon="))
                 {
                     var m = line.Substring(4).Split(new[] { '|' }, 3); // off|id|name: names may contain '|', ids never do
@@ -812,8 +893,15 @@ static class Settings
                 else if (kv[0] == "oled") Oled = v == 1;
                 else if (kv[0] == "scale") Scale = v;
                 else if (kv[0] == "closekeeps") CloseKeeps = v == 1;
-                else if (kv[0] == "guide") GuideSeen = v == 1;
                 else if (kv[0] == "warn") Warn = v == 1;
+                else if (kv[0] == "quickoff") QuickOff = v == 1;
+                else if (kv[0] == "warnsecs") WarnSecs = Math.Max(1, Math.Min(60, v));
+                else if (kv[0] == "offafter") OffAfter = Math.Max(1, Math.Min(TimerMax, v));
+                else if (kv[0] == "onafter") OnAfter = Math.Max(1, Math.Min(TimerMax, v));
+                else if (kv[0] == "hidedetails") HideDetails = v == 1;
+                else if (kv[0] == "hidewarnings") HideWarnings = v == 1;
+                else if (kv[0] == "windowmax") PlaceMax = v == 1;
+                else if (kv[0] == "menufolded") MenuFolded = v == 1;
             }
         }
         catch { } // missing or unreadable file: defaults
@@ -827,7 +915,10 @@ static class Settings
         {
             var lines = new List<string> { "width=" + Width, "height=" + Height, "hz=" + Hz, "accent=" + Accent,
                 "hotmods=" + HotMods, "hotkey=" + HotKey, "streamoff=" + (StreamOff ? 1 : 0), "streamon=" + (StreamOn ? 1 : 0),
-                "appoff=" + (AppOff ? 1 : 0), "pad=" + PadCombo, "theme=" + ThemeMode, "oled=" + (Oled ? 1 : 0), "scale=" + Scale, "closekeeps=" + (CloseKeeps ? 1 : 0), "guide=" + (GuideSeen ? 1 : 0), "warn=" + (Warn ? 1 : 0), "app=" + TriggerApp };
+                "appoff=" + (AppOff ? 1 : 0), "pad=" + PadCombo, "theme=" + ThemeMode, "oled=" + (Oled ? 1 : 0), "scale=" + Scale, "closekeeps=" + (CloseKeeps ? 1 : 0), "warn=" + (Warn ? 1 : 0),
+                "quickoff=" + (QuickOff ? 1 : 0), "warnsecs=" + WarnSecs, "offafter=" + OffAfter, "onafter=" + OnAfter, "hidedetails=" + (HideDetails ? 1 : 0), "hidewarnings=" + (HideWarnings ? 1 : 0),
+                "windowmax=" + (PlaceMax ? 1 : 0), "menufolded=" + (MenuFolded ? 1 : 0), "app=" + TriggerApp };
+            if (Place.Width > 0) lines.Add("window=" + Place.X + "," + Place.Y + "," + Place.Width + "," + Place.Height);
             var ids = new HashSet<string>(MonOff.Keys);
             ids.UnionWith(MonName.Keys);
             foreach (var id in ids)

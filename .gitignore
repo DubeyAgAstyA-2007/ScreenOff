@@ -5,3 +5,4 @@ icon-preview.png
 installer/*.bmp
 installer/*.wixobj
 .codeatlas-sa/
+scripts/test.ps1

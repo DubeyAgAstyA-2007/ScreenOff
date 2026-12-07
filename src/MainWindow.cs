@@ -12,7 +12,7 @@ using System.Windows.Forms;
 
 static class Theme
 {
-    // Controls read these when they are built, so a theme change rebuilds the window (App.Rebuild).
+    // Controls read these when they are built; ApplyTheme updates existing controls in place.
     public static Color Back, Panel, Line, Ink, Muted, Lit, Warn, OnAccent;
     public static readonly Color Bad = Color.FromArgb(232, 72, 72); // problem dot, readable on both themes
     public static readonly Color Good = Color.FromArgb(120, 220, 160),
@@ -110,7 +110,7 @@ class MainWindow : Form
     bool screensShown;
     EventHandler displayChanged;
     const string ScreensHelp = "Click a screen: dark ones turn off, the others stay on.";
-    readonly ToggleSwitch closeKeeps = new ToggleSwitch(), warn = new ToggleSwitch();
+    readonly ToggleSwitch closeKeeps = new ToggleSwitch(), warn = new ToggleSwitch(), quickOff = new ToggleSwitch();
     readonly Label shortcutNote = new Label(), driverState = new Label();
     readonly PillButton toggle = new PillButton();
     readonly PillButton setupDownload = Button("Download and install", false), setupBrowse = Button("Browse...", true);
@@ -122,8 +122,13 @@ class MainWindow : Form
     readonly Panel home = new Panel(), settings = new Panel(), auto = new Panel();
     readonly ToggleSwitch streamOff = new ToggleSwitch(), streamOn = new ToggleSwitch(), appOff = new ToggleSwitch();
     readonly Label padNote = new Label(), appNote = new Label();
+    readonly Label offStatus = new Label(), onStatus = new Label();
+    readonly PillButton offStart = Button("Start", true);
+    readonly ToggleSwitch offRepeat = new ToggleSwitch(), onAfter = new ToggleSwitch();
+    readonly TimePicker offTime, onTime, warnTime;
+    readonly Label repeatLock;
     readonly PillButton padChange = Button("Change", true), padReset = Button("Reset", true), chooseApp = Button("Add...", true);
-    AppList appList; // the apps and games under "Turn off screen when an app or game opens"
+    AppList appList; // the apps and games under "Turn off when an app or game opens"
     Card setup;
     Label setupTitle;
 
@@ -143,21 +148,35 @@ class MainWindow : Form
         + "Experimental: a Steam update could change its log and stop this from working.";
     const string PadInfo =
         "Works with any controller Windows sees: Xbox, PlayStation, Switch and others, with their extra and back buttons. "
-        + "While a game streams, Steam hands the PC an Xbox-style pad, so back paddles count only when Steam Input maps them to a button.\n\n"
+        + "The combo does not work with a controller used through Steam Link: connect it directly to this PC.\n\n"
         + "Use 2 to 4 buttons. If a game already uses your combo, add a third or fourth button. Pressing them all twice is hard to time: hold all but one and tap the last one twice instead.\n\n"
         + "At the desktop Steam may turn the controller into a mouse, and the combo does nothing. Then open "
         + "Steam > Settings > Controller > Desktop Layout and add a chord that presses your keyboard shortcut.";
     const string ScaleNote = "Experimental. Streamed text size";
-    static readonly string SteamInfo =
-        "1. Click Add. Steam opens its \"Add a Non-Steam Game\" window.\n"
-        + "2. Click Browse... at the bottom of that window.\n"
-        + "3. Click the file name box, press Ctrl+V (ScreenOff copied the path for you), then click Open.\n"
-        + "4. Check the program is ticked and click Add Selected Programs.\n"
-        + "It now shows in your Steam library and in Big Picture, so you can start it from Remote Play. "
-        + "Its pictures appear after Steam restarts. Screen toggle turns the laptop screen off, or back on if it is off, without opening a window.\n"
-        + "Copy path copies the location again, for when Steam's window is already open.\n"
-        + "Moved ScreenOff to another folder? Steam still points to the old place, so the tile stops working. "
-        + "Add it again here, then remove the old tile in Steam (right-click it > Manage > Remove non-Steam game from your library).";
+    const string OffTimerInfo =
+        "Start turns the screen off once, after the time you set. Press Cancel to stop it.\n\n"
+        + "Repeat turns the screen off again every time it has been on for that long, without pressing Start. "
+        + "While Repeat is on, the time can't be shorter than 30 seconds, so the screen can't get stuck switching off and on.\n\n"
+        + "Repeat switches itself off when you turn the screen on yourself: with the shortcut, a controller, the Turn on button, "
+        + "the tray or the Steam tile. It keeps going when the screen comes back on by itself (the on-timer or Remote Play stopping).\n\n"
+        + "After ScreenOff or the PC restarts, Repeat is off again. Your time is kept.";
+    const string OnTimerInfo =
+        "When this is on, the screen comes back on by itself after it has been off for the time you set. "
+        + "It counts from any screen off: a timer, the shortcut, the Steam tile or Remote Play.\n\n"
+        + "After ScreenOff or the PC restarts, this switch is off again. Your time is kept.";
+    // How to add to Steam: each step, with the picture assets\steam<n>.png under it when there is one.
+    static readonly string[] SteamSteps =
+    {
+        "1. Click Add here. ScreenOff copies the program's path and opens your Steam library.\n"
+            + "In Steam, click \"Add a Game\" at the bottom left.",
+        "2. Choose \"Add a Non-Steam Game...\".",
+        "3. Click Browse..., press Ctrl+V in the file name box, then click Open.",
+        "4. Check the program is ticked and click Add Selected Programs.\n"
+            + "It now shows in your library and in Big Picture. Its pictures appear after Steam restarts. "
+            + "The Screen off/on tile switches the laptop screen without opening a window.\n"
+            + "Moved ScreenOff to another folder? Add it again here, then remove the old tile in Steam "
+            + "(right-click it > Manage > Remove non-Steam game from your library)."
+    };
     const string ResetInfo =
         "Reset fixes a virtual display driver that stopped working (red dot at the top of Settings). With one administrator prompt it:\n"
         + "1. Downloads a fresh copy of the recommended version ({0}) and checks the file.\n"
@@ -179,6 +198,10 @@ class MainWindow : Form
     readonly NavItem homeNav = new NavItem { Text = "Home" }, settingsNav = new NavItem { Text = "Settings" }, autoNav = new NavItem { Text = "Automation" };
     bool backHome; // a recording started from Home's Edit button: return to Home when it ends
     readonly List<Action> foldAll = new List<Action>(); // closes every Details panel when the page changes
+    readonly List<LinkLabel> detailsLinks = new List<LinkLabel>();
+    TickBox oled;
+    Label padWarnNote;
+    readonly Label streamOffNote = new Label(), streamOnNote = new Label();
 
     const string ShortcutHelp ="Press once: screen off. Press twice quickly: screen on.";
     readonly Label shortcutHelp = new Label();
@@ -200,10 +223,17 @@ class MainWindow : Form
         return new PillButton { Text = text, AccessibleName = text, Secondary = secondary, Font = new Font("Segoe UI Semibold", 9.5f) };
     }
 
-    // 0 Home, 1 Settings, 2 Automation: a rebuilt window reopens on the same page.
-    public int PageIndex { get { return settings.Visible ? 1 : auto.Visible ? 2 : 0; } }
+    protected override CreateParams CreateParams
+    {
+        get
+        {
+            var cp = base.CreateParams;
+            cp.ExStyle |= 0x02000000; // WS_EX_COMPOSITED: paint window and descendants together without flicker
+            return cp;
+        }
+    }
 
-    public MainWindow(App app, int page = 0)
+    public MainWindow(App app)
     {
         this.app = app;
         SuspendLayout();
@@ -213,7 +243,7 @@ class MainWindow : Form
         BackColor = Theme.Back;
         ForeColor = Theme.Ink;
         FormBorderStyle = FormBorderStyle.Sizable;
-        StartPosition = FormStartPosition.CenterScreen;
+        StartPosition = FormStartPosition.Manual; // placed at the end, once the size is final
         AutoScaleMode = AutoScaleMode.None; // scaled by hand: fonts are in points, sizes go through S()
         using (var g = CreateGraphics()) scale = g.DpiX / 96f;
         ClientSize = new Size(S(632), Math.Min(S(708), Screen.PrimaryScreen.WorkingArea.Height - S(48)));
@@ -228,9 +258,8 @@ class MainWindow : Form
         // Folded: the menu hides and the window narrows to the page; the burger brings it back.
         burger.Click += delegate
         {
-            bool open = !homeNav.Visible;
-            homeNav.Visible = settingsNav.Visible = autoNav.Visible = open;
-            FitMenu(open);
+            SetMenu(Settings.MenuFolded);
+            Settings.Save();
         };
         foreach (var p in new[] { home, settings, auto })
         {
@@ -300,7 +329,6 @@ class MainWindow : Form
         Row(display, 0, "Resolution", modeNote, resolution);
         Row(display, 68, "Refresh rate", null, rate);
         Row(display, 136, "Scale", scaleNote, scaleBox);
-        scaleNote.ForeColor = Theme.Warn;
         resolution.AccessibleName = "Resolution";
         rate.AccessibleName = "Refresh rate";
         scaleBox.AccessibleName = "Scale";
@@ -311,7 +339,7 @@ class MainWindow : Form
         foreach (int s in Scales) scaleBox.Items.Add(s + "%");
         scaleBox.SelectedIndex = Math.Max(0, Array.IndexOf(Scales, Settings.Scale) + 1);
         scaleBox.SelectedIndexChanged += delegate { Settings.Scale = scaleBox.SelectedIndex == 0 ? 0 : Scales[scaleBox.SelectedIndex - 1]; SaveScale(); };
-        scaleNote.Text = ScaleNote;
+        ScaleIdle();
         Details(home, display, 70, 136, ScaleInfo);
 
         // First-run setup: only shown while the driver is missing.
@@ -343,18 +371,20 @@ class MainWindow : Form
         reset.Click += delegate { CaptureKeys(false); Apply(Hotkey.DefaultMods, Hotkey.DefaultKey); };
 
         Section(settings, "Controller", 226);
-        var pad = AddCard(settings, 254, 96);
+        var pad = AddCard(settings, 254, 126);
         Row(pad, 0, "Controller shortcut", padNote, null);
         padNote.ForeColor = Theme.Ink;
         Text_(pad, "Hold the others, tap the last one: once = off, twice quickly = on.", 18, 62, 400, 20, Theme.Muted, 9f);
+        padWarnNote = Text_(pad, "Does not work with a controller used through Steam Link.\nIt works only when the controller is connected directly to this PC.", 18, 84, 400, 36, Theme.Warn, 9f);
+        padWarnNote.Visible = !Settings.HideWarnings;
         Put(pad, padChange, 238, 14, 106, 40);
         Put(pad, padReset, 344, 14, 78, 40);
         padChange.Click += delegate { CapturePad(true); };
         padReset.Click += delegate { Settings.PadCombo = Pad.DefaultCombo; Settings.Save(); CapturePad(false); };
         Details(settings, pad, 150, 0, PadInfo);
 
-        Section(settings, "Behavior", 364);
-        var behavior = AddCard(settings, 392, 272, 68, 136, 204);
+        Section(settings, "Behavior", 394);
+        var behavior = AddCard(settings, 422, 460, 68, 136, 204, 272, 392);
         var startNote = new Label { Text = "Starts hidden in the tray (by the clock)" };
         Row(behavior, 0, "Start with Windows", startNote, startup);
         Row(behavior, 68, "Keep screen off if it crashes", crashNote, crash);
@@ -362,10 +392,19 @@ class MainWindow : Form
         closeKeeps.AccessibleName = "Close button keeps ScreenOff running";
         closeKeeps.Checked = Settings.CloseKeeps;
         closeKeeps.CheckedChanged += delegate { Settings.CloseKeeps = closeKeeps.Checked; Settings.Save(); };
-        Row(behavior, 204, "Warn 10 s before turning off", new Label { Text = "When you press the shortcut or a listed app starts" }, warn);
-        warn.AccessibleName = "Warn 10 seconds before the shortcut or an app turns the screen off";
+        Row(behavior, 204, "Warn before turning off", new Label { Text = "When the shortcut, a listed app or a timer turns it off" }, warn);
+        warn.AccessibleName = "Warn before the shortcut, an app or a timer turns the screen off";
         warn.Checked = Settings.Warn;
         warn.CheckedChanged += delegate { Settings.Warn = warn.Checked; Settings.Save(); };
+        Row(behavior, 272, "Warning time", new Label { Text = "1 to 60 seconds" }, null);
+        warnTime = new TimePicker(false, false, scale) { Min = 1, Max = 60, AccessibleName = "Warning time in seconds" };
+        warnTime.Value = Settings.WarnSecs;
+        Put(behavior, warnTime, 358, 280, 56, 104);
+        warnTime.ValueChanged += delegate { Settings.WarnSecs = warnTime.Value; Settings.Save(); };
+        Row(behavior, 392, "Quick off", new Label { Text = "Screen goes black at once, then turns off" }, quickOff);
+        quickOff.AccessibleName = "Quick off: the screen goes black at once, then turns off";
+        quickOff.Checked = Settings.QuickOff;
+        quickOff.CheckedChanged += delegate { Settings.QuickOff = quickOff.Checked; Settings.Save(); };
         startup.AccessibleName = "Start with Windows";
         crash.AccessibleName = "Keep the laptop screen off if ScreenOff crashes";
         startup.CheckedChanged += delegate { if (!loading) AutoStart.Set(startup.Checked); RefreshStatus(); };
@@ -373,29 +412,37 @@ class MainWindow : Form
 
         Details(settings, behavior, 136, 68, CrashInfo);
 
-        Section(settings, "Appearance", 678);
-        var look = AddCard(settings, 706, 192, 124);
+        Section(settings, "Appearance", 896);
+        var look = AddCard(settings, 924, 192, 124);
         var themeMode = new DarkCombo { AccessibleName = "Theme" };
         Row(look, 0, "Theme", null, themeMode);
         themeMode.Items.AddRange(new object[] { "System", "Night", "Day" });
         themeMode.SelectedIndex = Settings.ThemeMode;
-        themeMode.SelectedIndexChanged += delegate { Settings.ThemeMode = themeMode.SelectedIndex; Settings.Save(); Restyle(); };
-        var oled = new TickBox { Text = "Pure black background (OLED)", Checked = Settings.Oled, Enabled = Theme.Dark };
+        themeMode.SelectedIndexChanged += delegate { Settings.ThemeMode = themeMode.SelectedIndex; Settings.Save(); ApplyTheme(); };
+        oled = new TickBox { Text = "Pure black background (OLED)", Checked = Settings.Oled, Enabled = Theme.Dark };
         Put(look, oled, 18, 62, 300, 26);
         Text_(look, "Dark theme only. Saves power on OLED screens.", 46, 88, 368, 20, Theme.Muted, 9f);
-        oled.CheckedChanged += delegate { Settings.Oled = oled.Checked; Settings.Save(); Restyle(); };
+        oled.CheckedChanged += delegate { Settings.Oled = oled.Checked; Settings.Save(); ApplyTheme(); };
         Row(look, 124, "Accent color", null, null);
         for (int i = 0; i < Accents.Length; i++)
         {
-            var sw = new Swatch(Theme.Shade(Accents[i]), AccentNames[i]);
+            var sw = new Swatch(Accents[i], AccentNames[i]);
             sw.Checked = Accents[i] == Settings.Accent;
             int value = Accents[i];
             sw.CheckedChanged += delegate { if (sw.Checked) { Settings.Accent = value; Settings.Save(); Invalidate(true); } };
             Put(look, sw, 236 + i * 36, 144, 28, 28);
         }
 
-        Section(settings, "Virtual display driver", 912);
-        var card = driverCard = AddCard(settings, 940, 188);
+        var hide = AddCard(settings, 1128, 96, 48);
+        var hideDetails = new TickBox { Text = "Hide all Details drop-downs", Checked = Settings.HideDetails };
+        var hideWarnings = new TickBox { Text = "Hide yellow warning notes (errors still show)", Checked = Settings.HideWarnings };
+        Put(hide, hideDetails, 18, 10, 396, 28);
+        Put(hide, hideWarnings, 18, 58, 396, 28);
+        hideDetails.CheckedChanged += delegate { Settings.HideDetails = hideDetails.Checked; Settings.Save(); ApplyHideDetails(); };
+        hideWarnings.CheckedChanged += delegate { Settings.HideWarnings = hideWarnings.Checked; Settings.Save(); ApplyHideWarnings(); };
+
+        Section(settings, "Virtual display driver", 1238);
+        var card = driverCard = AddCard(settings, 1266, 188);
         driverState.BackColor = Theme.Panel;
         Put(card, driverState, 18, 14, 396, 24);
         Put(card, download, 14, 44, 112, 40);
@@ -407,12 +454,12 @@ class MainWindow : Form
             + "for example a newer SudoVDA build. Uninstall removes it; Reset reinstalls it when it breaks.", 18, 92, 396, 56, Theme.Muted, 9f);
         Details(settings, card, 18, 141, string.Format(ResetInfo, Driver.PinnedVersion), "What Reset does");
 
-        var steamTitle = Section(settings, "Add to Steam library", 1142);
+        var steamTitle = Section(settings, "Add to Steam library", 1468);
         float steamTitleW = TextRenderer.MeasureText(steamTitle.Text, steamTitle.Font).Width / scale + 4;
         steamTitle.Width = S(steamTitleW);
         Put(settings, new Label { Text = "Easier to reach in Big Picture mode", Font = new Font("Segoe UI", 9f), ForeColor = Theme.Muted },
-            26 + steamTitleW + 6, 1144, 422 - steamTitleW, 22);
-        var steam = AddCard(settings, 1170, 168, 68);
+            26 + steamTitleW + 6, steamTitle.Top / scale + 2, 422 - steamTitleW, 22); // follows the title
+        var steam = AddCard(settings, 1496, 168, 68);
         Row(steam, 0, "ScreenOff", steamNote, null);
         Row(steam, 68, "Screen off/on tile", toggleNote, null);
         var copySteam = Button("Copy path", true);
@@ -427,15 +474,19 @@ class MainWindow : Form
         Put(steam, addSteam, 344, 14, 78, 40);
         Put(steam, copyToggle, 238, 82, 106, 40);
         Put(steam, addToggle, 344, 82, 78, 40);
+        var openSteps = Details(settings, steam, 18, 127, null, "How to add to Steam", new StepList(SteamSteps, "steam", scale));
         // Paths are read when clicked, from wherever ScreenOff runs now: never a fixed install folder.
         copySteam.Click += delegate { CopyPath(Application.ExecutablePath, steamNote); };
-        addSteam.Click += delegate { if (CopyPath(Application.ExecutablePath, steamNote)) OpenSteamAdd(steamNote); };
+        addSteam.Click += delegate { if (CopyPath(Application.ExecutablePath, steamNote)) { openSteps(true); OpenSteamAdd(steamNote); } };
         copyToggle.Click += delegate { if (MakeToggle()) CopyPath(App.ToggleExe, toggleNote); };
-        addToggle.Click += delegate { if (MakeToggle() && CopyPath(App.ToggleExe, toggleNote)) OpenSteamAdd(toggleNote); };
-        Details(settings, steam, 18, 127, SteamInfo, "How to add to Steam");
+        addToggle.Click += delegate { if (MakeToggle() && CopyPath(App.ToggleExe, toggleNote)) { openSteps(true); OpenSteamAdd(toggleNote); } };
         RefreshSteam();
         Activated += delegate { RefreshSteam(); }; // back from Steam's add window
         steamCard = steam;
+        var guide = new LinkLabel { Text = "Show guide", TextAlign = ContentAlignment.MiddleRight, BackColor = Theme.Panel,
+            Font = new Font("Segoe UI", 9f), LinkColor = Theme.Lit, ActiveLinkColor = Theme.Ink, LinkBehavior = LinkBehavior.HoverUnderline };
+        Put(steam, guide, 322, 138, 100, 24);
+        guide.LinkClicked += delegate { ShowGuide(); };
         // First time the window opens: walk new users to the Steam section, once.
         Shown += delegate { if (!Settings.GuideSeen && InSteam(Application.ExecutablePath) == 0) BeginInvoke((Action)ShowGuide); };
 
@@ -451,12 +502,12 @@ class MainWindow : Form
         // ---- Automation ----
         Section(auto, "Turn the laptop screen off or on by itself", 16);
         var apps = AddCard(auto, 44, 76, 68);
-        Row(apps, 0, "Turn off screen when an app or game opens", appNote, appOff);
+        Row(apps, 0, "Turn off when an app or game opens", appNote, appOff);
         appNote.Width = S(230);
         Put(apps, chooseApp, 278, 16, 76, 36); // narrow: the long title needs the room
         chooseApp.AccessibleName = "Add apps or games";
         chooseApp.BringToFront(); // above the row title, which is wide on toggle rows
-        appOff.AccessibleName = "Turn off screen when an app or game opens";
+        appOff.AccessibleName = "Turn off when an app or game opens";
         appList = new AppList(scale) { Confirm = App.Confirm };
         var items = new List<AppItem>();
         foreach (var entry in Settings.Apps(Settings.TriggerApp))
@@ -470,8 +521,13 @@ class MainWindow : Form
         {
             int d = appList.Bottom + S(8) - apps.Height;
             if (d == 0) return;
-            foreach (Control c in auto.Controls) if (c.Top >= apps.Bottom) c.Top += d;
-            apps.Height += d;
+            BeginUpdate(auto);
+            try
+            {
+                foreach (Control c in auto.Controls) if (c.Top >= apps.Bottom) c.Top += d;
+                apps.Height += d;
+            }
+            finally { EndUpdate(auto); }
         };
         appList.Changed += delegate { SaveApps(); };
         appOff.Checked = Settings.AppOff && items.Count > 0;
@@ -484,9 +540,8 @@ class MainWindow : Form
         chooseApp.Click += delegate { AddApps(); };
 
         var trig = AddCard(auto, apps.Bottom / scale + 24, 168, 68);
-        Row(trig, 0, "Turn off when Remote Play starts", new Label { Text = "Experimental. Steam Remote Play only" }, streamOff);
-        Row(trig, 68, "Turn on when Remote Play stops", new Label { Text = "Experimental. Steam Remote Play only" }, streamOn);
-        foreach (Control c in trig.Controls) if (c is Label && c.Text.StartsWith("Experimental")) c.ForeColor = Theme.Warn;
+        Row(trig, 0, "Turn off when Remote Play starts", streamOffNote, streamOff);
+        Row(trig, 68, "Turn on when Remote Play stops", streamOnNote, streamOn);
         Details(auto, trig, 18, 127, StreamInfo, "How Remote Play is detected");
         streamOff.AccessibleName = "Turn off when Remote Play starts";
         streamOn.AccessibleName = "Turn on when Remote Play stops";
@@ -494,19 +549,148 @@ class MainWindow : Form
         streamOn.Checked = Settings.StreamOn;
         streamOff.CheckedChanged += delegate { Settings.StreamOff = streamOff.Checked; Settings.Save(); };
         streamOn.CheckedChanged += delegate { Settings.StreamOn = streamOn.Checked; Settings.Save(); };
+
+        float timersY = trig.Bottom / scale + 24;
+        Section(auto, "Timers", timersY);
+        var offCard = AddCard(auto, timersY + 28, 172);
+        Row(offCard, 0, "Turn screen off after", offStatus, null);
+        Put(offCard, offStart, 336, 14, 86, 36);
+        offStart.Click += delegate { app.StartOffTimer(app.OffAt == DateTime.MinValue); };
+        offTime = new TimePicker(true, true, scale) { AccessibleName = "Turn screen off after" };
+        offTime.Value = Settings.OffAfter;
+        Put(offCard, offTime, 18, 60, 200, 104);
+        offTime.ValueChanged += delegate { Settings.OffAfter = offTime.Value; Settings.Save(); };
+        Text_(offCard, "Repeat each time\nthe screen is on", 238, 66, 120, 40, Theme.Muted, 9f);
+        Put(offCard, offRepeat, 362, 72, 52, 26);
+        repeatLock = Text_(offCard, "Locked at 30 s or more,\nso it can't loop", 238, 114, 184, 40, Theme.Warn, 9f);
+        offRepeat.AccessibleName = "Repeat: turn the screen off again each time it has been on this long";
+        offRepeat.Checked = Settings.OffRepeat;
+        ApplyHideWarnings();
+        offRepeat.CheckedChanged += delegate
+        {
+            Settings.OffRepeat = offRepeat.Checked; // not saved: Repeat is off again after a restart
+            RepeatLock();
+            if (offRepeat.Checked) app.ArmRepeat(); else app.StartOffTimer(false);
+        };
+        Details(auto, offCard, 18, 0, OffTimerInfo);
+        var onCard = AddCard(auto, timersY + 28 + 172 + 12, 172);
+        Row(onCard, 0, "Turn screen on after", onStatus, onAfter);
+        onAfter.AccessibleName = "Turn the screen back on after it has been off this long";
+        onAfter.Checked = Settings.OnAfterOn;
+        onAfter.CheckedChanged += delegate { Settings.OnAfterOn = onAfter.Checked; app.ArmOnTimer(); }; // not saved, like Repeat
+        onTime = new TimePicker(true, true, scale) { AccessibleName = "Turn screen on after" };
+        onTime.Value = Settings.OnAfter;
+        Put(onCard, onTime, 18, 60, 200, 104);
+        onTime.ValueChanged += delegate { Settings.OnAfter = onTime.Value; Settings.Save(); };
+        Details(auto, onCard, 18, 0, OnTimerInfo);
+        ShowTimers();
         CapturePad(false);
 
         // Only now: cards were laid out on pages of their designed width, and their anchors keep that as the
         // reference. Sizing the window earlier made the reference wider than a page with a scrollbar.
-        FitMenu(true);
+        SetMenu(!Settings.MenuFolded);
+        var main = Screen.PrimaryScreen.WorkingArea;
+        var areas = new List<Rectangle> { main }; // main screen first: that is where a lost or new window goes
+        foreach (var s in Screen.AllScreens) if (!s.Primary) areas.Add(s.WorkingArea);
+        Bounds = Placement(Settings.Place, Size, areas.ToArray(), S(8));
+        if (Settings.PlaceMax) WindowState = FormWindowState.Maximized;
         ResumeLayout(false);
         SetState(false);
-        if (page == 1) settingsNav.Checked = true;
-        else if (page == 2) autoNav.Checked = true;
     }
 
-    // New colours only show in a new window; build it after this event finishes.
-    void Restyle() { if (Theme.Apply()) BeginInvoke(new Action(app.Rebuild)); }
+    public void ApplyTheme()
+    {
+        Color oldBack = Theme.Back, oldPanel = Theme.Panel, oldLine = Theme.Line,
+            oldInk = Theme.Ink, oldMuted = Theme.Muted, oldLit = Theme.Lit, oldWarn = Theme.Warn, oldOnAccent = Theme.OnAccent;
+        if (!Theme.Apply()) return;
+        ApplyColors(this, oldBack, oldPanel, oldLine, oldInk, oldMuted, oldLit, oldWarn, oldOnAccent);
+        oled.Enabled = Theme.Dark;
+        ApplyFrameTheme();
+        foreach (var p in new[] { home, settings, auto })
+            if (p.IsHandleCreated)
+            {
+                SetWindowTheme(p.Handle, Theme.Dark ? "DarkMode_Explorer" : "Explorer", null);
+                Native.SetWindowPos(p.Handle, IntPtr.Zero, 0, 0, 0, 0, Native.SWP_NOSIZE | Native.SWP_NOMOVE | Native.SWP_NOACTIVATE | 0x4 | 0x20);
+            }
+        Invalidate(true);
+    }
+
+    static void ApplyColors(Control c, Color oldBack, Color oldPanel, Color oldLine, Color oldInk, Color oldMuted, Color oldLit, Color oldWarn, Color oldOnAccent)
+    {
+        Color back = MapColor(c.BackColor, true, c is Card || c is DarkCombo || !(c.Parent is Card),
+            oldBack, oldPanel, oldLine, oldInk, oldMuted, oldLit, oldWarn, oldOnAccent);
+        if (back.ToArgb() != c.BackColor.ToArgb()) c.BackColor = back;
+        Color fore = MapColor(c.ForeColor, false, false, oldBack, oldPanel, oldLine, oldInk, oldMuted, oldLit, oldWarn, oldOnAccent);
+        if (fore.ToArgb() != c.ForeColor.ToArgb()) c.ForeColor = fore;
+        var link = c as LinkLabel;
+        if (link != null)
+        {
+            Color lc = MapColor(link.LinkColor, false, false, oldBack, oldPanel, oldLine, oldInk, oldMuted, oldLit, oldWarn, oldOnAccent);
+            if (lc.ToArgb() != link.LinkColor.ToArgb()) link.LinkColor = lc;
+            Color ac = MapColor(link.ActiveLinkColor, false, false, oldBack, oldPanel, oldLine, oldInk, oldMuted, oldLit, oldWarn, oldOnAccent);
+            if (ac.ToArgb() != link.ActiveLinkColor.ToArgb()) link.ActiveLinkColor = ac;
+        }
+        foreach (Control child in c.Controls)
+            ApplyColors(child, oldBack, oldPanel, oldLine, oldInk, oldMuted, oldLit, oldWarn, oldOnAccent);
+    }
+
+    static Color MapColor(Color col, bool isBack, bool useBackWhenEqual,
+        Color oldBack, Color oldPanel, Color oldLine, Color oldInk, Color oldMuted, Color oldLit, Color oldWarn, Color oldOnAccent)
+    {
+        int a = col.ToArgb();
+        // OLED mode sets Panel == Back (Black), so BackColor picks Back vs Panel from whether the control sits on a Card.
+        if (isBack && oldBack.ToArgb() == oldPanel.ToArgb() && a == oldBack.ToArgb())
+            return useBackWhenEqual ? Theme.Back : Theme.Panel;
+        if (a == oldBack.ToArgb()) return Theme.Back;
+        if (a == oldPanel.ToArgb()) return Theme.Panel;
+        if (a == oldLine.ToArgb()) return Theme.Line;
+        if (a == oldInk.ToArgb()) return Theme.Ink;
+        if (a == oldMuted.ToArgb()) return Theme.Muted;
+        if (a == oldLit.ToArgb()) return Theme.Lit;
+        if (a == oldWarn.ToArgb()) return Theme.Warn;
+        if (a == oldOnAccent.ToArgb()) return Theme.OnAccent;
+        return col;
+    }
+
+    void ApplyHideDetails()
+    {
+        if (Settings.HideDetails) foreach (var fold in foldAll) fold();
+        foreach (var link in detailsLinks) link.Visible = !Settings.HideDetails;
+    }
+
+    void ApplyHideWarnings()
+    {
+        padWarnNote.Visible = !Settings.HideWarnings;
+        foreach (var note in new[] { streamOffNote, streamOnNote })
+        {
+            note.Text = Settings.HideWarnings ? "Steam Remote Play only" : "Experimental. Steam Remote Play only";
+            note.ForeColor = Settings.HideWarnings ? Theme.Muted : Theme.Warn;
+        }
+        if (scaleNote.Text == ScaleNote || scaleNote.Text == "Streamed text size") ScaleIdle();
+        RepeatLock();
+    }
+
+    static void BeginUpdate(Control c)
+    {
+        c.SuspendLayout();
+        if (c.Visible && c.IsHandleCreated) SendMessage(c.Handle, 0x000B, IntPtr.Zero, IntPtr.Zero);
+    }
+
+    static void EndUpdate(Control c)
+    {
+        bool redraw = c.Visible && c.IsHandleCreated;
+        if (redraw) SendMessage(c.Handle, 0x000B, new IntPtr(1), IntPtr.Zero);
+        c.ResumeLayout(redraw);
+        if (redraw) c.Invalidate(true);
+    }
+
+    void SetComposited(bool on)
+    {
+        if (!IsHandleCreated) return;
+        int ex = GetWindowLong(Handle, -20);
+        int next = on ? (ex | 0x02000000) : (ex & ~0x02000000);
+        if (next != ex) SetWindowLong(Handle, -20, next);
+    }
 
     protected override void Dispose(bool disposing)
     {
@@ -525,8 +709,13 @@ class MainWindow : Form
         if (show == screensShown) return;
         if (!show && renameBox.Visible) Rename(false);
         int d = S(show ? 264 : -264), top = screensTitle.Top;
-        foreach (Control c in home.Controls) if (c != screensCard && c != screensTitle && c.Top >= top) c.Top += d;
-        screensTitle.Visible = screensCard.Visible = screensShown = show;
+        BeginUpdate(home);
+        try
+        {
+            foreach (Control c in home.Controls) if (c != screensCard && c != screensTitle && c.Top >= top) c.Top += d;
+            screensTitle.Visible = screensCard.Visible = screensShown = show;
+        }
+        finally { EndUpdate(home); }
     }
 
     void ToggleScreen(MonitorInfo m)
@@ -550,6 +739,7 @@ class MainWindow : Form
     {
         var m = map.Current;
         if (m == null) return;
+        SetComposited(false); // native TextBox caret and typing stall under WS_EX_COMPOSITED
         renameBox.Text = Screens.Name(m);
         renameBox.Visible = true;
         screensNote.Visible = false;
@@ -572,15 +762,16 @@ class MainWindow : Form
         renameBox.Visible = false;
         screensNote.Visible = true;
         renameButton.Text = "Rename";
+        SetComposited(true);
         map.Focus();
     }
 
     // A "Details" link next to a row title that folds out an explanation at the bottom of the card.
     // Everything below the card moves down and the window grows.
-    void Details(Panel page, Card card, float linkX, float rowY, string text, string label = "Details")
+    Action<bool> Details(Panel page, Card card, float linkX, float rowY, string text, string label = "Details", Control info = null)
     {
         var link = new LinkLabel { Text = label + " ▾", AutoSize = false, BackColor = Theme.Panel, Font = new Font("Segoe UI", 9f),
-            LinkColor = Theme.Lit, ActiveLinkColor = Theme.Ink, LinkBehavior = LinkBehavior.HoverUnderline };
+            LinkColor = Theme.Lit, ActiveLinkColor = Theme.Ink, LinkBehavior = LinkBehavior.HoverUnderline, Visible = !Settings.HideDetails };
         link.TextAlign = ContentAlignment.MiddleLeft;
         // Never on top of the row's title: start after its text.
         foreach (Control c in card.Controls)
@@ -593,7 +784,8 @@ class MainWindow : Form
                 linkW = Math.Min(linkW, c.Left / scale - 2 - linkX);
         Put(card, link, linkX, rowY + 11, linkW, 24);
         link.BringToFront(); // above the row title's label
-        var info = new Label { Text = text, BackColor = Theme.Panel, ForeColor = Theme.Muted, Font = new Font("Segoe UI", 9f), Visible = false };
+        if (info == null) info = new Label { Text = text };
+        info.BackColor = Theme.Panel; info.ForeColor = Theme.Muted; info.Font = new Font("Segoe UI", 9f); info.Visible = false;
         info.SetBounds(S(18), card.Height - S(4), card.Width - S(36), S(20));
         info.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
         card.Controls.Add(info);
@@ -603,16 +795,65 @@ class MainWindow : Form
             // Measured when opened, at the card's real width and font size, so no scaling or wording change cuts it off.
             if (open) info.Height = info.GetPreferredSize(new Size(info.Width, 0)).Height + S(12); // the label's own wrapping, not a guess
             int d = (info.Height + S(4)) * (open ? 1 : -1), below = card.Bottom;
-            foreach (Control c in page.Controls) if (c.Top >= below) c.Top += d;
-            card.Height += d;
-            info.Visible = open;
-            link.Text = label + (open ? " ▴" : " ▾");
+            BeginUpdate(page);
+            try
+            {
+                foreach (Control c in page.Controls) if (c.Top >= below) c.Top += d;
+                card.Height += d;
+                info.Visible = open;
+                link.Text = label + (open ? " ▴" : " ▾");
+            }
+            finally { EndUpdate(page); }
         };
         link.LinkClicked += delegate { show(!info.Visible); };
+        detailsLinks.Add(link);
         foldAll.Add(delegate { show(false); });
+        return show;
     }
 
     // Pages start right of the menu (or the burger when folded). The minimum width keeps every card at its designed size.
+    void SetMenu(bool open)
+    {
+        Settings.MenuFolded = !open;
+        homeNav.Visible = settingsNav.Visible = autoNav.Visible = open;
+        FitMenu(open);
+    }
+
+    // Where to open: the saved spot if its title bar can still be reached, else centered on areas[0].
+    // slack: Windows' invisible resize border, so a window snapped to an edge stays there.
+    public static Rectangle Placement(Rectangle saved, Size fallback, Rectangle[] areas, int slack)
+    {
+        Rectangle area = areas[0];
+        bool found = false;
+        int best = 0;
+        foreach (var a in areas)
+        {
+            var title = Rectangle.Intersect(a, new Rectangle(saved.X, saved.Y, saved.Width, slack * 4));
+            if (title.Width >= slack * 12 && title.Height > 0 && title.Width > best) { best = title.Width; area = a; found = true; }
+        }
+        var size = saved.Width > 0 ? saved.Size : fallback;
+        int w = Math.Min(size.Width, area.Width + slack * 2), h = Math.Min(size.Height, area.Height + slack);
+        if (!found) return new Rectangle(area.X + (area.Width - w) / 2, area.Y + Math.Max(0, (area.Height - h) / 2), w, h);
+        return new Rectangle(Math.Max(area.X - slack, Math.Min(saved.X, area.Right + slack - w)),
+            Math.Max(area.Y, Math.Min(saved.Y, area.Bottom + slack - h)), w, h);
+    }
+
+    // Remembers position, size and maximized. Not while the screen is off: the desktop is then another display.
+    public void KeepPlace()
+    {
+        if (!Visible || app.IsOff) return;
+        if (WindowState != FormWindowState.Minimized) Settings.PlaceMax = WindowState == FormWindowState.Maximized;
+        var r = WindowState == FormWindowState.Normal ? Bounds : RestoreBounds;
+        if (r.Width > 0 && r.X > -30000) Settings.Place = r; // -32000 is Windows' parking spot for minimized windows
+        Settings.Save();
+    }
+
+    protected override void OnResizeEnd(EventArgs e)
+    {
+        base.OnResizeEnd(e);
+        KeepPlace(); // after each move or resize, so a crash or power cut keeps it too
+    }
+
     void FitMenu(bool open)
     {
         // + the scrollbar: a long page shows one, and the cards must not lose its width (right-hand buttons would slide over the left ones).
@@ -686,10 +927,10 @@ class MainWindow : Form
         return true;
     }
 
-    // Opens Steam's own "Add a Non-Steam Game" window.
+    // Opens the Steam library, where "Add a Game" is. Steam ignores steam://AddNonSteamGame, so the user clicks through.
     void OpenSteamAdd(Label note)
     {
-        try { Process.Start("steam://AddNonSteamGame"); }
+        try { Process.Start("steam://open/games"); }
         catch (Exception e)
         {
             note.Text = "Steam didn't open";
@@ -701,7 +942,7 @@ class MainWindow : Form
     // Shows whether each program is in a Steam library, and gives found entries their tile pictures.
     void ShowGuide()
     {
-        Settings.GuideSeen = true; Settings.Save();
+        Settings.GuideSeen = true;
         if (GuideDialog.Ask(this, scale) != DialogResult.OK) return;
         settingsNav.Checked = true;
         settings.ScrollControlIntoView(steamCard);
@@ -765,23 +1006,44 @@ class MainWindow : Form
     void SaveScale()
     {
         Settings.Save();
-        scaleNote.Text = !isOff ? ScaleNote : app.ApplyScale() ? "Applied"
+        if (!isOff) { ScaleIdle(); return; }
+        scaleNote.Text = app.ApplyScale() ? "Applied"
             : VirtualDisplay.MaxScale > 0 && Settings.Scale > VirtualDisplay.MaxScale ? "Too big. Largest here is " + VirtualDisplay.MaxScale + "%"
             : "Windows refused this size";
-        scaleNote.ForeColor = scaleNote.Text == "Applied" ? Theme.Muted : Theme.Warn; // warn colour only for problems and the experimental note
+        scaleNote.ForeColor = scaleNote.Text == "Applied" ? Theme.Muted : Theme.Warn; // a problem: shown even with warnings hidden
     }
+
+    // The scale row's note while nothing is being applied: the experimental warning, or plain text when warnings are hidden.
+    void ScaleIdle()
+    {
+        scaleNote.Text = Settings.HideWarnings ? "Streamed text size" : ScaleNote;
+        scaleNote.ForeColor = Settings.HideWarnings ? Theme.Muted : Theme.Warn;
+    }
+
+    // Repeat on: the off time can't go under the safe minimum, and a yellow note says so.
+    void RepeatLock()
+    {
+        offTime.Min = Settings.OffRepeat ? Settings.RepeatMin : 1;
+        offTime.Value = offTime.Value; // raises a shorter time to the minimum
+        repeatLock.Visible = Settings.OffRepeat && !Settings.HideWarnings;
+    }
+
+    // You turned the screen on yourself, so the app stopped Repeat: show it.
+    public void RepeatStopped() { offRepeat.Checked = false; }
 
     void ShowPage(Panel page)
     {
         backHome = false; // picking a page by hand cancels the trip back
         CaptureKeys(false);
         CapturePad(false);
+        SuspendLayout();
+        home.Visible = settings.Visible = auto.Visible = false;
         foreach (var fold in foldAll) fold(); // every page starts at the normal window height
-        home.Visible = page == home;
-        settings.Visible = page == settings;
-        auto.Visible = page == auto;
-        page.AutoScrollPosition = Point.Empty; // every page opens at its top
         RefreshStatus();
+        page.Visible = true;
+        page.AutoScrollPosition = Point.Empty; // every page opens at its top
+        SetComposited(page != home || !renameBox.Visible);
+        ResumeLayout(false);
     }
 
     // ---------- shortcut ----------
@@ -1052,8 +1314,25 @@ class MainWindow : Form
         toggle.Invalidate();
         art.Off = off;
         ShowScreens();
-        if (!off) { modeNote.Text = "Match the device you stream to"; scaleNote.Text = ScaleNote; scaleNote.ForeColor = Theme.Warn; }
+        if (!off) { modeNote.Text = "Match the device you stream to"; ScaleIdle(); }
         RefreshStatus();
+    }
+
+    // Called every second by the app: what the Home timers are doing.
+    public void ShowTimers()
+    {
+        bool offRuns = app.OffAt != DateTime.MinValue;
+        offStatus.Text = offRuns ? "Turns off in " + TimeLeft(app.OffAt)
+            : Settings.OffRepeat ? "Repeat starts when the screen is on" : "Not running";
+        offStart.Text = offRuns ? "Cancel" : "Start";
+        onStatus.Text = app.OnAt != DateTime.MinValue ? "Turns on in " + TimeLeft(app.OnAt)
+            : Settings.OnAfterOn ? "Starts when the screen turns off" : "Off";
+    }
+
+    static string TimeLeft(DateTime at)
+    {
+        var t = TimeSpan.FromSeconds(Math.Max(0, Math.Ceiling((at - DateTime.Now).TotalSeconds)));
+        return (int)t.TotalHours + ":" + t.Minutes.ToString("00") + ":" + t.Seconds.ToString("00");
     }
 
     void ShowHint()
@@ -1063,7 +1342,7 @@ class MainWindow : Form
         hint.Text = "Keyboard:\n" + hk + " turns the laptop screen off.\n"
             + (cut >= 0 ? "Hold " + hk.Substring(0, cut) + ", double-tap " + hk.Substring(cut + 1) + " to turn it on."
                         : "Double-tap " + hk + " to turn it on.")
-            + "\n\nController:\n" + Pad.Text(Settings.PadCombo) + ": once = off, twice quickly = on.";
+            + "\n\nController (on this PC, not via Steam Link):\n" + Pad.Text(Settings.PadCombo) + ": once = off, twice quickly = on.";
     }
 
     void RefreshStatus()
@@ -1134,13 +1413,19 @@ class MainWindow : Form
     {
         RefreshStatus();
         Show();
-        WindowState = FormWindowState.Normal;
+        if (WindowState == FormWindowState.Minimized) WindowState = Settings.PlaceMax ? FormWindowState.Maximized : FormWindowState.Normal;
         Activate();
     }
 
     protected override void OnHandleCreated(EventArgs e)
     {
         base.OnHandleCreated(e);
+        ApplyFrameTheme();
+    }
+
+    void ApplyFrameTheme()
+    {
+        if (!IsHandleCreated) return;
         int dark = Theme.Dark ? 1 : 0, caption = ColorTranslator.ToWin32(Theme.Back);
         DwmSetWindowAttribute(Handle, 20, ref dark, 4);    // dark title bar
         DwmSetWindowAttribute(Handle, 35, ref caption, 4); // title bar matches the window (Windows 11)
@@ -1148,6 +1433,7 @@ class MainWindow : Form
 
     protected override void OnFormClosing(FormClosingEventArgs e)
     {
+        KeepPlace(); // before it hides, and before a shutdown closes it
         // Only hide: the tray and the shortcut keep using this window. Shutdown is the one real close.
         if (e.CloseReason == CloseReason.UserClosing && !Settings.CloseKeeps)
         {
@@ -1162,6 +1448,9 @@ class MainWindow : Form
 
     [DllImport("uxtheme.dll", CharSet = CharSet.Unicode)] static extern int SetWindowTheme(IntPtr hwnd, string app, string idList);
     [DllImport("dwmapi.dll")] internal static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int value, int size);
+    [DllImport("user32.dll")] static extern IntPtr SendMessage(IntPtr hwnd, int msg, IntPtr w, IntPtr l);
+    [DllImport("user32.dll")] static extern int GetWindowLong(IntPtr hwnd, int index);
+    [DllImport("user32.dll")] static extern int SetWindowLong(IntPtr hwnd, int index, int value);
 }
 
 // Shortcut in the Startup folder, launched with /boot so sign-in always starts on the laptop screen.
