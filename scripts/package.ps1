@@ -1,6 +1,6 @@
 # Builds the release files into dist\: ScreenOff-<version>.msi and ScreenOff-<version>-portable.zip.
 # Needs WiX 3.14 for the .msi: pass -Wix <its bin folder>, or set the WIX environment variable.
-param([string]$Wix = $(if ($env:WIX) { Join-Path $env:WIX 'bin' }), [string]$Version = '1.1.0')
+param([string]$Wix = $(if ($env:WIX) { Join-Path $env:WIX 'bin' }), [string]$Version = '1.0.0')
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 Set-Location $root

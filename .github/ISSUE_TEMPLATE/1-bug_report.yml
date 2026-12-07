@@ -47,7 +47,6 @@ body:
     attributes:
       label: ScreenOff version
       options:
-        - "1.1.0"
         - "1.0.0"
         - Built from source
         - Other

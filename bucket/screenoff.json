@@ -1,12 +1,12 @@
 {
-    "version": "1.1.0",
+    "version": "1.0.0",
     "description": "Turns a laptop screen fully off while Steam Remote Play keeps streaming.",
     "homepage": "https://github.com/DubeyAgAstyA-2007/ScreenOff",
     "license": "MIT",
     "architecture": {
         "64bit": {
-            "url": "https://github.com/DubeyAgAstyA-2007/ScreenOff/releases/download/v1.1.0/ScreenOff-1.1.0-portable.zip",
-            "hash": "9d9986f407b46403763d88e50de54de063080f768816724b211fed2e10824b80"
+            "url": "https://github.com/DubeyAgAstyA-2007/ScreenOff/releases/download/v1.0.0/ScreenOff-1.0.0-portable.zip",
+            "hash": "fabef640bacfae80b7e282f9aacc1c056c3a807c25a56f6793ef1f26a550d60d"
         }
     },
     "bin": "ScreenOff.exe",

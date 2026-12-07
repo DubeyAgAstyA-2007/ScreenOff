@@ -17,4 +17,4 @@ body:
     attributes:
       label: Your setup
       description: ScreenOff version, Windows version and the device you stream to.
-      placeholder: ScreenOff 1.1.0, Windows 11, Steam Link on a TV
+      placeholder: ScreenOff 1.0.0, Windows 11, Steam Link on a TV

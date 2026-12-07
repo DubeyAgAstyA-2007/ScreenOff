@@ -7,7 +7,7 @@
 <p align="center">Turns a Windows laptop's screen fully off while Steam Remote Play keeps streaming the game.</p>
 
 <p align="center">
-  <a href="./LICENSE"><img src="https://img.shields.io/badge/License-MIT-22C55E?style=flat-square" alt="License: MIT"></a> <img src="https://img.shields.io/badge/Windows-10%20%7C%2011%20x64-4B5563?style=flat-square" alt="Platform: Windows 10 and 11, 64-bit"> <img src="https://img.shields.io/badge/.NET%20Framework-4.x-3776AB?style=flat-square" alt="Runtime: .NET Framework 4.x"> <img src="https://img.shields.io/badge/Version-1.1.0-F59E0B?style=flat-square" alt="Version 1.1.0">
+  <a href="./LICENSE"><img src="https://img.shields.io/badge/License-MIT-22C55E?style=flat-square" alt="License: MIT"></a> <img src="https://img.shields.io/badge/Windows-10%20%7C%2011%20x64-4B5563?style=flat-square" alt="Platform: Windows 10 and 11, 64-bit"> <img src="https://img.shields.io/badge/.NET%20Framework-4.x-3776AB?style=flat-square" alt="Runtime: .NET Framework 4.x"> <img src="https://img.shields.io/badge/Version-1.0.0-F59E0B?style=flat-square" alt="Version 1.0.0">
 </p>
 
 When you stream a game from a laptop to a TV, phone or another PC, the laptop panel stays lit for no reason.
@@ -66,8 +66,8 @@ Download one of these from the [Releases](https://github.com/DubeyAgAstyA-2007/S
 
 | File | What it does |
 |---|---|
-| `ScreenOff-1.1.0.msi` | Setup wizard. Installs to Program Files, with optional desktop and Start menu shortcuts, and starts with Windows. Includes an "Uninstall ScreenOff" Start menu entry. |
-| `ScreenOff-1.1.0-portable.zip` | Unzip anywhere and run `ScreenOff.exe`. |
+| `ScreenOff-1.0.0.msi` | Setup wizard. Installs to Program Files, with optional desktop and Start menu shortcuts, and starts with Windows. Includes an "Uninstall ScreenOff" Start menu entry. |
+| `ScreenOff-1.0.0-portable.zip` | Unzip anywhere and run `ScreenOff.exe`. |
 
 Or install the portable version with [Scoop](https://scoop.sh):
 
@@ -83,7 +83,7 @@ Requirements: Windows 10 or 11, 64-bit.
 ScreenOff is my first app, made by an independent first-time developer. It is not signed with a paid
 code-signing certificate and is not downloaded often yet, so Windows does not recognise it. You may see:
 
-- **In the browser:** "ScreenOff-1.1.0.msi isn't commonly downloaded". Choose **...** > **Keep** > **Keep anyway**.
+- **In the browser:** "ScreenOff-1.0.0.msi isn't commonly downloaded". Choose **...** > **Keep** > **Keep anyway**.
 - **When you open it:** "Windows protected your PC" (Microsoft Defender SmartScreen). Choose **More info** >
   **Run anyway**.
 
@@ -160,7 +160,7 @@ Nothing to install: the build uses the C# compiler included with Windows (.NET F
 ```powershell
 .\scripts\build.ps1      # builds ScreenOff.exe
 .\scripts\test.ps1       # self-checks; the driver checks use drivers\SudoVDA-1.10.9.289.zip
-.\scripts\package.ps1 -Wix "<WiX 3.14 bin folder>" -Version 1.1.0   # dist\ScreenOff-1.1.0.msi and portable zip
+.\scripts\package.ps1 -Wix "<WiX 3.14 bin folder>" -Version 1.0.0   # dist\ScreenOff-1.0.0.msi and portable zip
 ```
 
 ```text

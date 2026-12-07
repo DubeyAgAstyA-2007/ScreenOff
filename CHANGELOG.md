@@ -1,24 +1,12 @@
 # Changelog
 
-## 1.1.0 - 2026-12-07
-
-### Added
-- Controller shortcut for any game controller, with triggers, D-pad, stick pushes and combos of 2 to 4 buttons.
-- Recording window that shows the buttons being pressed.
-- Automation page: turn the screen off when a listed app or game opens, or with Steam Remote Play.
-- Optional 10 second warning with Cancel before the screen turns off.
-- First-run guide for adding ScreenOff to Steam.
-- Setup wizard with optional shortcuts and an "Uninstall ScreenOff" Start menu entry.
-- winget and Scoop manifests.
-
-### Changed
-- The driver is downloaded from the repository's `drivers` folder.
-- Source moved to `src/`.
-
-### Fixed
-- Steam library off/on tile on installed copies.
-- Clipped text and overlapping buttons at high display scaling.
-
-## 1.0.0 - 2026-12-04
+## 1.0.0 - 2026-12-07
 
 First release.
+
+- Turns a Windows laptop screen fully off by switching to a SudoVDA virtual monitor and setting backlight brightness to 0.
+- Guard timer keeps the panel off if Windows, `Win+P`, lid events, or sleep/resume re-enable it; shutdown and `/boot` startup always return to the laptop screen.
+- Multi-monitor map to choose which screens turn off and custom resolution, refresh rate, and DPI scale for the streamed display.
+- Keyboard shortcut (**Ctrl+Alt+B**), 2–4 button controller combos (XInput and Windows game controllers) with a live recording visualizer, and a Steam library toggle tile.
+- Automation page to turn the screen off when a listed app opens (with optional 10-second warning) or when Steam Remote Play starts/stops.
+- Built-in SudoVDA 1.10.9.289 installer/reset/uninstall, System/Night/Day/OLED themes, and WiX setup wizard + portable zip.

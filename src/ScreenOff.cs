@@ -27,8 +27,8 @@ using System.Windows.Forms;
 [assembly: System.Reflection.AssemblyTitle("ScreenOff")]
 [assembly: System.Reflection.AssemblyProduct("ScreenOff")]
 [assembly: System.Reflection.AssemblyCompany("ScreenOff")]
-[assembly: System.Reflection.AssemblyFileVersion("1.1.0.0")]
-[assembly: System.Reflection.AssemblyVersion("1.1.0.0")]
+[assembly: System.Reflection.AssemblyFileVersion("1.0.0.0")]
+[assembly: System.Reflection.AssemblyVersion("1.0.0.0")]
 
 static class Program
 {

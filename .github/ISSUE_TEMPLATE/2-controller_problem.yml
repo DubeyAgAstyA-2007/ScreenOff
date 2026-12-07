@@ -51,6 +51,6 @@ body:
     id: version
     attributes:
       label: ScreenOff and Windows version
-      placeholder: ScreenOff 1.1.0, Windows 11 24H2
+      placeholder: ScreenOff 1.0.0, Windows 11 24H2
     validations:
       required: true
