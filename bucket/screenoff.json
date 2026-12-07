@@ -6,7 +6,7 @@
     "architecture": {
         "64bit": {
             "url": "https://github.com/DubeyAgAstyA-2007/ScreenOff/releases/download/v1.0.0/ScreenOff-1.0.0-portable.zip",
-            "hash": "cd9f999a1c3ea6d5c90dce3993feb91e8ff5c73f21927202313f16e36b2942b6"
+            "hash": "c8a7ce768c18b26315330aae3e2e60353c8fe8fc966b9e3468901959d050e9b1"
         }
     },
     "bin": "ScreenOff.exe",

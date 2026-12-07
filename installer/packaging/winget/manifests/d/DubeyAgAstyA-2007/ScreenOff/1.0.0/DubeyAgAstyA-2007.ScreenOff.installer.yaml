@@ -5,12 +5,12 @@ MinimumOSVersion: 10.0.0.0
 InstallerType: wix
 Scope: machine
 UpgradeBehavior: install
-ProductCode: '{538C2F96-9640-4E15-8CED-FF3FD1BDFD85}'
+ProductCode: '{562C671B-FA8F-4804-BF57-C2849C4EF78F}'
 AppsAndFeaturesEntries:
 - UpgradeCode: '{7B1E4C52-9A0D-4F6E-8C21-3D5A7E9B0F14}'
 Installers:
 - Architecture: x64
   InstallerUrl: https://github.com/DubeyAgAstyA-2007/ScreenOff/releases/download/v1.0.0/ScreenOff-1.0.0.msi
-  InstallerSha256: 9B83939AD0315231279D7D22F9450BDCEFBC3ED1DB5E6482949921785258E0D3
+  InstallerSha256: 5F49E4C45F5FBFCF67E674DEA5DC1C2903A596D3515495F1E035B472792BF3FA
 ManifestType: installer
 ManifestVersion: 1.6.0
