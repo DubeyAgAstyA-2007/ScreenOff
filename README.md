@@ -58,7 +58,7 @@ no pointer, no backlight.
 
 ## Screenshots
 
-<img src="docs/home.png" width="420" alt="ScreenOff Home page showing the screen status and the streamed resolution"> <img src="docs/settings.png" width="420" alt="ScreenOff Settings page with shortcut, behavior and driver options">
+<img src="docs/home.png" width="280" alt="ScreenOff Home page: screen status, shortcuts and the streamed screen resolution"> <img src="docs/automation.png" width="280" alt="ScreenOff Automation page: turn off when a game opens or Remote Play starts"> <img src="docs/settings.png" width="280" alt="ScreenOff Settings page: keyboard and controller shortcuts and behavior switches">
 
 ## Quick Install
 
@@ -182,6 +182,8 @@ docs/         Project web page, screenshots and wiki pages
 | A question about setup or use | [Discussions > Q&A](https://github.com/DubeyAgAstyA-2007/ScreenOff/discussions/categories/q-a) |
 | An idea to talk through | [Discussions > Ideas](https://github.com/DubeyAgAstyA-2007/ScreenOff/discussions/categories/ideas) |
 | A bug, controller or driver problem, or a feature request | [New issue](https://github.com/DubeyAgAstyA-2007/ScreenOff/issues/new/choose) (pick a form) |
+
+See also [CONTRIBUTING.md](CONTRIBUTING.md), [CHANGELOG.md](CHANGELOG.md) and [SECURITY.md](SECURITY.md).
 
 ## License
 

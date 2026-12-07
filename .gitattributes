@@ -1,0 +1,5 @@
+# Windows project: keep CRLF in the working copy, LF in the repository.
+* text=auto eol=crlf
+*.ico binary
+*.png binary
+*.zip binary
