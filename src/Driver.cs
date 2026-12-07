@@ -14,7 +14,8 @@ using Microsoft.Win32;
 static class Driver
 {
     public const string PinnedVersion = "1.10.9.289";
-    public const string DownloadUrl = "https://github.com/DubeyAgAstyA-2007/ScreenOff/releases/download/driver-1.10.9.289/SudoVDA-1.10.9.289.zip";
+    // The drivers folder of this project on GitHub. shortcut: only reachable while the repository is public.
+    public const string DownloadUrl = "https://raw.githubusercontent.com/DubeyAgAstyA-2007/ScreenOff/main/drivers/SudoVDA-1.10.9.289.zip";
     public const string PinnedSha256 = "270202934A4897AD499493ADD82FAA411C1CADD395857FDF7F68861B2C4B8A1A";
     static readonly string[] Files = { "SudoVDA.inf", "SudoVDA.dll", "sudovda.cat", "sudovda.cer", "nefconc.exe" };
     const string HardwareId = @"root\sudomaker\sudovda";
@@ -122,27 +123,32 @@ static class Driver
     }
 
     // ---------- elevated side ----------
-    // args: /driver install [source thumbprint]  |  /driver delete
+    // args: /driver install|reset [source thumbprint]  |  /driver delete
+    public const int DownloadFailed = 2; // exit code: Reset asks for a file instead
+
     public static void RunElevated(string[] args)
     {
         try
         {
             bool reboot;
             string done;
-            if (args.Length > 1 && args[1] == "delete") { reboot = Delete(); done = "Driver deleted."; }
-            else { reboot = Install(args.Length > 2 ? args[2] : null, args.Length > 3 ? args[3] : null); done = "Driver installed."; }
+            bool reset = args.Length > 1 && args[1] == "reset";
+            if (args.Length > 1 && args[1] == "delete") { reboot = Delete(); done = "Virtual display driver uninstalled."; }
+            else { reboot = Install(args.Length > 2 ? args[2] : null, args.Length > 3 ? args[3] : null, reset); done = reset ? "Virtual display driver reset." : "Virtual display driver installed."; }
             MessageBox.Show(done + (reboot ? " Restart your PC to finish." : ""), "ScreenOff", MessageBoxButtons.OK, MessageBoxIcon.Information);
         }
         catch (Exception ex)
         {
             var text = ex.Message;
-            if (ex is WebException) text = "Download failed: " + text + "\n\nWhile the GitHub repository is private the download can't work. Use Browse instead.";
-            MessageBox.Show(text, "ScreenOff driver", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            if (ex is WebException && args.Length > 1 && args[1] == "reset") { Environment.ExitCode = DownloadFailed; return; } // nothing removed yet; the window offers Browse
+            if (ex is WebException) text = "Couldn't download the virtual display driver (" + text + ").\n\nCheck your internet connection, or use Browse to install a driver file you already have.";
+            MessageBox.Show(text, "ScreenOff", MessageBoxButtons.OK, MessageBoxIcon.Error);
             Environment.ExitCode = 1;
         }
     }
 
-    static bool Install(string source, string thumbprint)
+    // reset: remove the current driver after the fresh copy is staged and checked, so a failed download removes nothing.
+    static bool Install(string source, string thumbprint, bool reset = false)
     {
         // Windows\Temp + a new folder created while elevated: normal programs can't swap the files.
         var dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), @"Temp\ScreenOff-" + Guid.NewGuid().ToString("N"));
@@ -152,6 +158,7 @@ static class Driver
             var cer = Path.Combine(dir, "sudovda.cer");
             if (thumbprint != null && new X509Certificate2(File.ReadAllBytes(cer)).Thumbprint != thumbprint)
                 throw new IOException("The certificate changed after you confirmed it. Nothing was installed.");
+            bool reboot = reset && Delete();
 
             Check("certutil.exe", "-addstore -f root \"" + cer + "\"", dir);
             Check("certutil.exe", "-addstore -f TrustedPublisher \"" + cer + "\"", dir);
@@ -159,7 +166,7 @@ static class Driver
             var device = " --hardware-id " + HardwareId + " --class-guid \"" + DisplayClass + "\"";
             Run(nefcon, "--remove-device-node" + device, dir); // fails when nothing is installed yet: fine
             Check(nefcon, "--create-device-node --class-name Display" + device, dir);
-            return Check(nefcon, "--install-driver --inf-path \"" + Path.Combine(dir, "SudoVDA.inf") + "\"", dir) == 3010;
+            return Check(nefcon, "--install-driver --inf-path \"" + Path.Combine(dir, "SudoVDA.inf") + "\"", dir) == 3010 || reboot;
         }
         finally { try { Directory.Delete(dir, true); } catch { } }
     }
@@ -183,7 +190,7 @@ static class Driver
     {
         int code = Run(exe, arguments, dir);
         if (code != 0 && code != 3010)
-            throw new IOException(Path.GetFileName(exe) + " failed (code " + code + "):\n" + arguments);
+            throw new IOException("Driver setup didn't finish. Restart your PC, then open ScreenOff > Settings and click Reset.\n\nDetails for support: " + Path.GetFileName(exe) + " code " + code);
         return code;
     }
 
