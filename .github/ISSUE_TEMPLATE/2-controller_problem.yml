@@ -1,0 +1,56 @@
+name: Controller problem
+description: Your controller or combo is not detected, or triggers at the wrong time.
+title: "[Controller]: "
+labels: ["controller", "needs-triage"]
+body:
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      placeholder: The recording window shows no buttons when I press them on my DualSense.
+    validations:
+      required: true
+  - type: input
+    id: controller
+    attributes:
+      label: Controller model
+      placeholder: Xbox Series controller, DualSense, Switch Pro, 8BitDo Ultimate...
+    validations:
+      required: true
+  - type: dropdown
+    id: connection
+    attributes:
+      label: Connection
+      options:
+        - USB cable
+        - Bluetooth
+        - Wireless adapter or dongle
+        - Plugged into the device you stream to (Steam Remote Play)
+    validations:
+      required: true
+  - type: input
+    id: combo
+    attributes:
+      label: Your combo
+      description: As shown under Settings > Controller ("Current:").
+      placeholder: View + Menu
+  - type: dropdown
+    id: steam-input
+    attributes:
+      label: Is Steam running with Steam Input on for this controller?
+      options:
+        - "Yes"
+        - "No"
+        - Not sure
+  - type: textarea
+    id: recording
+    attributes:
+      label: What does the recording window show?
+      description: Settings > Controller > Change. Which buttons light up when you press them? A screenshot helps.
+  - type: input
+    id: version
+    attributes:
+      label: ScreenOff and Windows version
+      placeholder: ScreenOff 1.1.0, Windows 11 24H2
+    validations:
+      required: true

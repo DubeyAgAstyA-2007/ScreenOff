@@ -1,0 +1,20 @@
+title: "[Q&A] "
+labels: ["question"]
+body:
+  - type: textarea
+    id: question
+    attributes:
+      label: Your question
+      placeholder: How do I make the streamed screen match my 4K TV?
+    validations:
+      required: true
+  - type: textarea
+    id: tried
+    attributes:
+      label: What have you tried?
+  - type: input
+    id: setup
+    attributes:
+      label: Your setup
+      description: ScreenOff version, Windows version and the device you stream to.
+      placeholder: ScreenOff 1.1.0, Windows 11, Steam Link on a TV

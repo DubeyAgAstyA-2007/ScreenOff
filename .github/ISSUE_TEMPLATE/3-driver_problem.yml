@@ -1,0 +1,51 @@
+name: Display driver problem
+description: Installing, resetting or removing the SudoVDA virtual display driver fails, or no virtual monitor appears.
+title: "[Driver]: "
+labels: ["driver", "needs-triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        ScreenOff uses the SudoVDA driver by SudoMaker. Problems with ScreenOff's install, reset or detection of the
+        driver belong here. Problems with the driver itself may need to go to the
+        [SudoVDA project](https://github.com/SudoMaker/SudoVDA).
+  - type: dropdown
+    id: action
+    attributes:
+      label: What were you doing?
+      options:
+        - Install (download)
+        - Browse (my own driver file)
+        - Reset
+        - Uninstall
+        - Turning the screen off (no virtual monitor appeared)
+    validations:
+      required: true
+  - type: textarea
+    id: error
+    attributes:
+      label: Error message
+      description: Copy the exact text, or attach a screenshot.
+    validations:
+      required: true
+  - type: input
+    id: status
+    attributes:
+      label: Driver status in ScreenOff
+      description: The text on the Settings > Virtual display driver card.
+      placeholder: Installed, version 1.10.9.289
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Checks
+      options:
+        - label: I approved the Windows administrator prompt.
+        - label: Other virtual display software (another virtual monitor driver) is installed on this PC.
+        - label: Restarting the PC did not fix it.
+  - type: input
+    id: version
+    attributes:
+      label: ScreenOff and Windows version
+      placeholder: ScreenOff 1.1.0, Windows 11 24H2
+    validations:
+      required: true

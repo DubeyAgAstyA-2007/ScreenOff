@@ -1,0 +1,34 @@
+name: Feature request
+description: Suggest something new for ScreenOff.
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem would this solve?
+      placeholder: When I stream to my phone I have to ...
+    validations:
+      required: true
+  - type: textarea
+    id: solution
+    attributes:
+      label: What would you like ScreenOff to do?
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Anything you tried instead?
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Turning the screen off or on
+        - Keyboard or controller shortcut
+        - Automation (Remote Play, apps)
+        - Steam library tile
+        - Window and settings
+        - Installer
+        - Other

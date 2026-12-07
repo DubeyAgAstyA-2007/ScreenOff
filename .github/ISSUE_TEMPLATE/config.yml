@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Ask a question
+    url: https://github.com/DubeyAgAstyA-2007/ScreenOff/discussions/new?category=q-a
+    about: Setup help and "how do I" questions go to Discussions > Q&A.
+  - name: Share an idea
+    url: https://github.com/DubeyAgAstyA-2007/ScreenOff/discussions/new?category=ideas
+    about: Early ideas you want to talk through before they become a feature request.

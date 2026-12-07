@@ -69,6 +69,13 @@ Download one of these from the [Releases](https://github.com/DubeyAgAstyA-2007/S
 | `ScreenOff-1.1.0.msi` | Setup wizard. Installs to Program Files, with optional desktop and Start menu shortcuts, and starts with Windows. Includes an "Uninstall ScreenOff" Start menu entry. |
 | `ScreenOff-1.1.0-portable.zip` | Unzip anywhere and run `ScreenOff.exe`. |
 
+Or install the portable version with [Scoop](https://scoop.sh):
+
+```powershell
+scoop bucket add screenoff https://github.com/DubeyAgAstyA-2007/ScreenOff
+scoop install screenoff/screenoff
+```
+
 Requirements: Windows 10 or 11, 64-bit.
 
 ### About the Windows warning
@@ -164,8 +171,17 @@ assets/       App icon
 drivers/      SudoVDA 1.10.9.289 driver package
 packaging/    winget manifests and release steps
 bucket/       Scoop manifest
-docs/         Project web page and screenshots
+docs/         Project web page, screenshots and wiki pages
 ```
+
+## Help and feedback
+
+| Need | Where |
+|---|---|
+| Guides and troubleshooting | [Wiki](https://github.com/DubeyAgAstyA-2007/ScreenOff/wiki) |
+| A question about setup or use | [Discussions > Q&A](https://github.com/DubeyAgAstyA-2007/ScreenOff/discussions/categories/q-a) |
+| An idea to talk through | [Discussions > Ideas](https://github.com/DubeyAgAstyA-2007/ScreenOff/discussions/categories/ideas) |
+| A bug, controller or driver problem, or a feature request | [New issue](https://github.com/DubeyAgAstyA-2007/ScreenOff/issues/new/choose) (pick a form) |
 
 ## License
 

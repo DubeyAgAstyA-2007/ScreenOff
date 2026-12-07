@@ -1,0 +1,90 @@
+name: Bug report
+description: Something in ScreenOff does not work as described.
+title: "[Bug]: "
+labels: ["bug", "needs-triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting. Please check the [open issues](https://github.com/DubeyAgAstyA-2007/ScreenOff/issues) first.
+        Controller or driver problem? Use those forms instead: they ask the right questions.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: Describe the problem. Include the exact text of any error message.
+      placeholder: After pressing Ctrl+Alt+B the laptop screen went off, but the stream showed a black screen.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Start a Steam Remote Play session to my TV
+        2. Press Ctrl+Alt+B once
+        3. ...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect?
+    validations:
+      required: true
+  - type: checkboxes
+    id: trigger
+    attributes:
+      label: How was the screen turned off or on?
+      options:
+        - label: Keyboard shortcut
+        - label: Controller combo
+        - label: Steam library tile
+        - label: Tray icon or the ScreenOff window
+        - label: Automatically (Remote Play started or an app opened)
+  - type: dropdown
+    id: version
+    attributes:
+      label: ScreenOff version
+      options:
+        - "1.1.0"
+        - "1.0.0"
+        - Built from source
+        - Other
+    validations:
+      required: true
+  - type: dropdown
+    id: install
+    attributes:
+      label: How did you install it?
+      options:
+        - Installer (.msi)
+        - Portable (.zip)
+        - winget
+        - Scoop
+        - Built from source
+    validations:
+      required: true
+  - type: input
+    id: windows
+    attributes:
+      label: Windows version
+      description: Press Win+R, type winver, press Enter.
+      placeholder: Windows 11 24H2 (build 26100)
+    validations:
+      required: true
+  - type: input
+    id: hardware
+    attributes:
+      label: Laptop model and graphics
+      placeholder: Lenovo Legion 5, Intel Iris Xe + RTX 4060
+  - type: input
+    id: client
+    attributes:
+      label: Device you stream to
+      placeholder: Steam Link on an Android TV, 1920x1080 60 Hz
+  - type: textarea
+    id: screenshots
+    attributes:
+      label: Screenshots
+      description: Drag images here. A screenshot of the ScreenOff Home page helps a lot.

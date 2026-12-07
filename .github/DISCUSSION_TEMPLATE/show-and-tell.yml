@@ -1,0 +1,9 @@
+title: "[Setup] "
+body:
+  - type: textarea
+    id: setup
+    attributes:
+      label: Show your setup
+      description: Laptop, the device you stream to, your combo, photos welcome.
+    validations:
+      required: true
